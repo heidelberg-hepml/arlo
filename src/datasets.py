@@ -1,0 +1,48 @@
+import os
+import torch
+import numpy as np
+
+from torch.utils.data import Dataset, DataLoader
+from utils import *
+from transforms import *
+
+def get_loaders(numpy_file, val_frac, batch_size, transforms, device='cpu', shuffle=True):
+
+    print("Dict of preprocessing is: ")
+    print(transforms)
+
+    train_dataset = ARLODataset(numpy_file, val_frac=val_frac, transform=transforms,
+                                split='train', device=device)
+    
+    test_dataset = ARLODataset(numpy_file, val_frac=val_frac, transform=transforms,
+                                split='test', device=device)
+    
+    val_dataset = ARLODataset(numpy_file, val_frac=val_frac, transform=transforms,
+                              split='valid', device=device)
+
+    train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
+    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=shuffle)
+    val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=shuffle)
+
+    return train_dataloader, test_dataloader, val_dataloader
+
+class ARLODataset(Dataset):
+    """
+    Dataset for ArloOnSpot
+        numpy_file: path to nupmy file with amplitudes
+
+    """
+    def __init__(self, numpy_file, val_frac=0.2, transform=None, split=None, device='cpu'):
+        self.data = np.load(numpy_file)
+        self.features, self.amps = self.data[:,:-1], self.data[:, -1:]
+        
+        self.transform = transform
+        if self.transform:
+            for fn in self.transform:
+                self.features, self.amps = fn(self.features, self.amps)
+
+    def __len__(self, ):
+        return len(self.amps)
+
+    def __getitem__(self, idx):
+        return self.features[idx], self.amps[idx]
