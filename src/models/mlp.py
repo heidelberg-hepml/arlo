@@ -10,13 +10,12 @@ class MLP(BaseRegressor):
     """
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
-        self.bayesian = get(self.params, "bayesian", False)
 
     def define_model(self, ):
         """
         Build the network
         """
-        net = get(self.params, "network", "Resnet")
+        net = get(self.params, "network", "Mlp")
         try:
             return getattr(Networks, network)(self.params).to(self.device)
         except AttributeError:
@@ -25,5 +24,5 @@ class MLP(BaseRegressor):
     def batch_loss(self, x):
         raise NotImplementedError
 
-    def eval_batch(self, ):
+    def pred_batch(self, ):
         raise NotImplementedError

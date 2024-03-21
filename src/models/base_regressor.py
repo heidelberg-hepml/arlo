@@ -6,13 +6,14 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
-from torch.utils.data import DataLoader
+
+from datasets import *
 
 class BaseRegressor(nn.Module):
     """
     Base class to define a NN surrogate for regression
 
-    more comments here
+    #TODO: more comments here
     """
     def __init__(self, params, device, doc):
         """
@@ -24,6 +25,9 @@ class BaseRegressor(nn.Module):
         self.params = params
         self.device = device
         self.doc = doc
+        
+        self.transforms = self.params.get('transforms', None)
+        self.bayesian = self.params.get('bayesian', False)
 
         self.net = self.define_model()
         param_count = sum(p.numel() for p in self.net.parameters() if p.requires_grad)
@@ -33,16 +37,123 @@ class BaseRegressor(nn.Module):
     def define_model(self, ):
         pass
 
-    def eval_batch(self, ):
+    def pred_batch(self, ):
         pass
 
     def prepare_training(self, ):
-        raise NotImplementedError
+        self.train_loader, self.test_loader, self.valid_loader = get_loaders(
+                self.params.get('file_path'),
+                self.params.get('val_frac', 0.2),
+                self.params.get('batch_size', 256),
+                self.transforms,
+                self.device,
+                shuffle=True,
+                )
+        
+        self.use_scheduler = self.params.get('use_scheduler', False)
+        self.train_losses = np.array([])
+        self.train_losses_epoch = np.array([])
+        self.val_losses = np.array([])
+        self.val_losses_epoch = np.array([])
+
+        self.n_trainbatches = len(self.train_loader)
+        self.n_traindata = self.n_trainbatches*self.batch_size
+        self.set_optimizer(steps_per_epoch=self.n_trainbatches)
+
+        self.log = self.params.get('log', True)
+        if self.log:
+            log_dir = self.doc.basedir
+            self.logger = SummaryWriter(log_dir)
+            print(f"train_model: Logging to log_dir {log_dir}")
+        else:
+            print("train_model: log set to False. No logs will be written")
+    
+    def set_optimizer(self, steps_per_epoch=1, params=None):
+        """ Initialize optimizer and learning rate scheduling """
+        if params is None:
+            params = self.params
+
+        self.optimizer = torch.optim.AdamW(
+                self.net.parameters(),
+                lr = params.get("lr", 0.0002),
+                betas = params.get("betas", [0.9, 0.999]),
+                eps = params.get("eps", 1e-6),
+                weight_decay = params.get("weight_decay", 0.)
+                )
+        self.scheduler = set_scheduler(self.optimizer, params, steps_per_epoch)
+
+    def set_scheduler(optimizer, params, steps_per_epoch=1):
+        lr_sched_mode = params.get("lr_scheduler", "reduce_on_plateau")
+
+        if lr_sched_mode == "step":
+            self.scheduler = torch.optim.lr_scheduler.StepLR(
+                optimizer, step_size = params["lr_decay_epochs"],
+                gamma = params["lr_decay_factor"],
+            )
+        elif lr_sched_mode == "reduce_on_plateau":
+            self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+                optimizer, factor = 0.8, patience = 50, cooldown = 100,
+                threshold = 5e-5, threshold_mode = "rel", verbose=True
+            )
+        elif lr_sched_mode == "one_cycle_lr":
+            self.scheduler = torch.optim.lr_scheduler.OneCycleLR(
+                optimizer, params.get("max_lr", params["lr"]*10),
+                epochs = params.get("cycle_epochs") or params["n_epochs"],
+                steps_per_epoch=steps_per_epoch,
+                pct_start=params.get("cycle_pct_start", 0.3)
+            )
+        elif lr_sched_mode == "cycle_lr":
+            self.scheduler = torch.optim.lr_scheduler.CyclicLR(
+                optimizer, base_lr = params.get("lr", 1.0e-4),
+                max_lr = params.get("max_lr", params["lr"]*10),
+                step_size_up= params.get("step_size_up", 2000),
+                mode = params.get("cycle_mode", "triangular"),
+                cycle_momentum = False,
+            )
+        elif lr_sched_mode == "multi_step_lr":
+            self.scheduler = torch.optim.lr_scheduler.MultiStepLR(
+                optimizer, milestones=[2730, 8190, 13650, 27300], gamma=0.5
+            )
+        elif lr_sched_mode == "cosine_annealing":
+            n_epochs = params.get("cycle_epochs") or params["n_epochs"]
+            eta_min = params.get( "eta_min", 0)
+            self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                optimizer, T_max=n_epochs * steps_per_epoch, eta_min=eta_min
+            )
+        else:
+            raise ValueError(f"scheduler f\"{lr_sched_mode}\" not recognised.")
 
     def run_training(self, ):
-        raise NotImplementedError
+        self.prepare_training()
+        n_epochs = self.params.get('n_epochs', 100)
 
-    #still buggy
+        t_0 = time.time()
+        for epoch in range(n_epochs):
+            self.net.train()
+            self.train_one_epoch()
+            if (self.epoch + 1) % self.validate_every == 0:
+                self.eval()
+                self.validate_one_epoch()
+            
+            if epoch==0:
+                t1 = time.time()
+                est = (t1-t0)*n_epochs
+                print(f'Training time estimate: {est/60:.2f} min = {est/60**2:.2f} h')
+            sys.stdout.flush()
+        t_1 = time.time()
+        traintime = t_1 - t_0
+        self.params['train_time'] = traintime
+         print(
+            f"train_model: Finished training {n_epochs} epochs after {traintime:.2f} s = {traintime / 60:.2f} min = {traintime / 60 ** 2:.2f} h.", flush=True)
+        
+        print("train_model: Saving final model: ", flush=True)
+        self.save()
+        # implement plotting
+        if self.params.get('predict', True):
+            print('predicting: Start prediction', flush=True)
+            preds = self.predict()
+            self.plot_all(preds=preds, truth=self.test_loader.amps) #TODO: only looking at test dl
+
     def train_one_epoch(self):
         # create list to save train_loss
         train_losses = np.array([])
@@ -55,19 +166,13 @@ class BaseRegressor(nn.Module):
             # calculate batch loss
             loss = self.batch_loss(x)
 
-            if np.isfinite(loss.item()): # and (abs(loss.item() - loss_m) / loss_s < 5 or len(self.train_losses_epoch) == 0):
+            if np.isfinite(loss.item()):
                 loss.backward()
                 self.optimizer.step()
                 train_losses = np.append(train_losses, loss.item())
-                # if self.log:
-                #     self.logger.add_scalar("train_losses", train_losses[-1], self.epoch*self.n_trainbatches + batch_id)
 
                 if self.use_scheduler:
                     self.scheduler.step()
-                    # if self.log:
-                    #     self.logger.add_scalar("learning_rate", self.scheduler.get_last_lr()[0],
-                    #                            self.epoch * self.n_trainbatches + batch_id)
-
             else:
                 print(f"train_model: Unstable loss. Skipped backprop for epoch {self.epoch}, batch_id {batch_id}")
 
@@ -79,7 +184,6 @@ class BaseRegressor(nn.Module):
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
 
-    #still buggy
     @torch.inference_mode()
     def validate_one_epoch(self):
         
@@ -89,16 +193,45 @@ class BaseRegressor(nn.Module):
 
             # calculate batch loss
             loss = self.batch_loss(x)
-            val_losses = np.append(val_losses, loss.item())
-            # if self.log:
-            #     self.logger.add_scalar("val_losses", val_losses[-1], self.epoch*self.n_trainbatches + batch_id)
+val_losses = np.append(val_losses, loss.item())
 
         self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
         self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
         if self.log:
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
 
+    @torch.inference_mode()
+    def predict(self, ):
+    #TODO: Only the test dataset or everything?
+        amps = np.array([])
+        for batch_id, x in enumerate(self.test_loader):
+            batch_amp = self.pred_batch(x)
+            
+            amps = np.append(amps, batch_amp.item())
+            
+        return amps
 
-    def plot_all(self, ):
+
+    def plot_all(self, preds, truth):
         raise NotImplementedError
+    
+    def save(self, epoch=""):
+        """ Save the model, and more if needed"""
+        torch.save({#"opt": self.optim.state_dict(),
+                    "net": self.net.state_dict(),
+                    #"losses": self.losses_test,
+                    #"learning_rates": self.learning_rates,
+                    }#"epoch": self.epoch}
+                    , self.doc.get_file(f"model{epoch}.pt"))
 
+    def load(self, epoch=""):
+        """ Load the model, and more if needed"""
+        name = self.doc.get_file(f"model{epoch}.pt")
+        state_dicts = torch.load(name, map_location=self.device)
+        self.net.load_state_dict(state_dicts["net"])
+
+        #self.losses_test = state_dicts.get("losses", {})
+        #self.learning_rates = state_dicts.get("learning_rates", [])
+        #self.epoch = state_dicts.get("epoch", 0)
+        #self.optim.load_state_dict(state_dicts["opt"])
+        self.net.to(self.device)
