@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
 
-from datasets import *
+from src.datasets import *
 
 class BaseRegressor(nn.Module):
     """
@@ -143,7 +143,7 @@ class BaseRegressor(nn.Module):
         t_1 = time.time()
         traintime = t_1 - t_0
         self.params['train_time'] = traintime
-         print(
+        print(
             f"train_model: Finished training {n_epochs} epochs after {traintime:.2f} s = {traintime / 60:.2f} min = {traintime / 60 ** 2:.2f} h.", flush=True)
         
         print("train_model: Saving final model: ", flush=True)
@@ -193,7 +193,7 @@ class BaseRegressor(nn.Module):
 
             # calculate batch loss
             loss = self.batch_loss(x)
-val_losses = np.append(val_losses, loss.item())
+            val_losses = np.append(val_losses, loss.item())
 
         self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
         self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)

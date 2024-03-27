@@ -1,13 +1,14 @@
 import torch
 import torch.nn as nn
+from itertools import pairwise
 
-from vblinear import VBLinear
+from src.vblinear import VBLinear
 
 class SimpleMLP(nn.Module):
     """
     Simple feedforward network
     """
-    def __init__(self, param):
+    def __init__(self, params):
         """
         params: dicitionary with parameters
         """
@@ -21,10 +22,10 @@ class SimpleMLP(nn.Module):
             'bayesian': False,
             }
 
-        for k, p in default.items():
-            setattr(self, k, self.params[k] if k in param else p)
+        for k, p in defaults.items():
+            setattr(self, k, self.params[k] if k in params else p)
             
-        all_dims = [input_dim] + hidden_dim
+        all_dims = [self.input_dim] + self.hidden_dim
         layer_type = VBLinear if self.bayesian else nn.Linear
         
         self.blocks = nn.ModuleList([
@@ -41,9 +42,11 @@ class SimpleMLP(nn.Module):
 
 class SimpleBlock(nn.Module):
     def __init__(self, input_dim, output_dim, dropout=0.0, activation=nn.ReLU, bayesian=False):
+        super().__init__()
         self.input_dim = input_dim
         self.output_dim = output_dim
         self.bayesian = bayesian
+        self.dropout = dropout
 
         self.linear = VBLinear(self.input_dim, self.output_dim) if self.bayesian \
                                 else nn.Linear(self.input_dim, self.output_dim)
@@ -54,5 +57,6 @@ class SimpleBlock(nn.Module):
     def forward(self, x):
         x = self.linear(x)
         x = self.activation(x)
-        x = self.dropout(x)
+        if self.droput != 0:
+            x = self.dropout(x)
         return x

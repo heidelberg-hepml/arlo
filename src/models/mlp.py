@@ -1,8 +1,8 @@
 import torch
 import torch.nn as nn
 
-from models.base_regressor import BaseRegressor
-from networks import *
+from src.models.base_regressor import BaseRegressor
+import src.networks as networks
 
 class MLP(BaseRegressor):
     """
@@ -15,11 +15,11 @@ class MLP(BaseRegressor):
         """
         Build the network
         """
-        net = get(self.params, "network", "Mlp")
+        net = self.params.get("network", "Mlp")
         try:
-            return getattr(Networks, network)(self.params).to(self.device)
+            return getattr(networks, net)(self.params).to(self.device)
         except AttributeError:
-            raise NotImplementedError(f"build_model: Network class {network} not recognised")
+            raise NotImplementedError(f"build_model: Network class {net} not recognised")
 
     def batch_loss(self, x):
         raise NotImplementedError

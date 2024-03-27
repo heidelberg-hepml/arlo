@@ -1,0 +1,31 @@
+#Dataset
+
+file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
+val_frac: 0.2
+batch_size: 256
+
+#Training
+
+bayesian: False
+transforms: {
+
+
+    }
+
+log: True
+lr: 1.e-3
+betas: [0.9, 0.999]
+weight_decay: 0.0
+use_scheduler: True
+lr_scheduler: one_cycle_lr
+max_lr: 1.e-3
+
+n_epochs: 100
+cycle_epochs: 100
+
+# Model
+network: SimpleMLP
+
+#Validation
+predict: True
+  

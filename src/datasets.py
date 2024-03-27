@@ -3,8 +3,8 @@ import torch
 import numpy as np
 
 from torch.utils.data import Dataset, DataLoader
-from utils import *
-from transforms import *
+from src.utils import *
+from src.transforms import *
 
 def get_loaders(numpy_file, val_frac, batch_size, transforms, device='cpu', shuffle=True):
 
@@ -29,7 +29,7 @@ def get_loaders(numpy_file, val_frac, batch_size, transforms, device='cpu', shuf
 class ARLODataset(Dataset):
     """
     Dataset for ArloOnSpot
-        numpy_file: path to nupmy file with amplitudes
+        numpy_file: path to numpy file with amplitudes
 
     """
     def __init__(self, numpy_file, val_frac=0.2, transform=None, split=None, device='cpu'):
