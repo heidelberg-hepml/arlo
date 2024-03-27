@@ -22,7 +22,20 @@ class MLP(BaseRegressor):
             raise NotImplementedError(f"build_model: Network class {net} not recognised")
 
     def batch_loss(self, x):
-        raise NotImplementedError
+        """
+        take the input features and predict the amplitude
+        """
+        features, truth = self.get_inputs(x)
+
+        pred = self.net(features)
+        loss = torch.mean((pred - truth)**2)
+
+        return loss
+
+    def get_inputs(self, x):#TODO: add weights if needed
+        features = x[0]
+        amplitude = x[1]
+        return features, amplitude
 
     def pred_batch(self, ):
         raise NotImplementedError

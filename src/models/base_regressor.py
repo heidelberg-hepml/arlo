@@ -28,6 +28,8 @@ class BaseRegressor(nn.Module):
         
         self.transforms = self.params.get('transforms', None)
         self.bayesian = self.params.get('bayesian', False)
+        self.batch_size = self.params.get('batch_size', 256)
+        self.val_interval = self.params.get('val_interval', 10)
 
         self.net = self.define_model()
         param_count = sum(p.numel() for p in self.net.parameters() if p.requires_grad)
@@ -41,7 +43,7 @@ class BaseRegressor(nn.Module):
         pass
 
     def prepare_training(self, ):
-        self.train_loader, self.test_loader, self.valid_loader = get_loaders(
+        self.train_loader, self.test_loader, self.val_loader = get_loaders(
                 self.params.get('file_path'),
                 self.params.get('val_frac', 0.2),
                 self.params.get('batch_size', 256),
@@ -80,9 +82,9 @@ class BaseRegressor(nn.Module):
                 eps = params.get("eps", 1e-6),
                 weight_decay = params.get("weight_decay", 0.)
                 )
-        self.scheduler = set_scheduler(self.optimizer, params, steps_per_epoch)
+        self.set_scheduler(self.optimizer, params, steps_per_epoch)
 
-    def set_scheduler(optimizer, params, steps_per_epoch=1):
+    def set_scheduler(self, optimizer, params, steps_per_epoch=1):
         lr_sched_mode = params.get("lr_scheduler", "reduce_on_plateau")
 
         if lr_sched_mode == "step":
@@ -129,15 +131,16 @@ class BaseRegressor(nn.Module):
 
         t_0 = time.time()
         for epoch in range(n_epochs):
+            self.epoch = epoch
             self.net.train()
             self.train_one_epoch()
-            if (self.epoch + 1) % self.validate_every == 0:
+            if (self.epoch + 1) % self.val_interval == 0:
                 self.eval()
                 self.validate_one_epoch()
             
             if epoch==0:
                 t1 = time.time()
-                est = (t1-t0)*n_epochs
+                est = (t1-t_0)*n_epochs
                 print(f'Training time estimate: {est/60:.2f} min = {est/60**2:.2f} h')
             sys.stdout.flush()
         t_1 = time.time()

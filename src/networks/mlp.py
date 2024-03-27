@@ -57,6 +57,6 @@ class SimpleBlock(nn.Module):
     def forward(self, x):
         x = self.linear(x)
         x = self.activation(x)
-        if self.droput != 0:
+        if self.dropout != 0:
             x = self.dropout(x)
         return x

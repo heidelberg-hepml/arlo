@@ -23,6 +23,10 @@ def get_loaders(numpy_file, val_frac, batch_size, transforms, device='cpu', shuf
     train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
     test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=shuffle)
     val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=shuffle)
+    
+    print("Train dataloader of shape: ", train_dataset.features.shape) 
+    print("Test dataloader of shape: ", test_dataset.features.shape)
+    print("Valid dataloader of shape: ", val_dataset.features.shape)
 
     return train_dataloader, test_dataloader, val_dataloader
 
@@ -32,7 +36,9 @@ class ARLODataset(Dataset):
         numpy_file: path to numpy file with amplitudes
 
     """
-    def __init__(self, numpy_file, val_frac=0.2, transform=None, split=None, device='cpu'):
+    def __init__(self, numpy_file, val_frac=0.2, transform=None, split=None,
+            device='cpu'):
+
         self.data = np.load(numpy_file)
         self.features, self.amps = self.data[:,:-1], self.data[:, -1:]
         
@@ -40,6 +46,9 @@ class ARLODataset(Dataset):
         if self.transform:
             for fn in self.transform:
                 self.features, self.amps = fn(self.features, self.amps)
+
+        self.features = torch.tensor(self.features, dtype=torch.get_default_dtype()).to(device)
+        self.amps = torch.tensor(self.amps, dtype=torch.get_default_dtype()).to(device)
 
     def __len__(self, ):
         return len(self.amps)
