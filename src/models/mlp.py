@@ -1,8 +1,8 @@
 import torch
 import torch.nn as nn
 
-from src.models.base_regressor import BaseRegressor
-import src.networks as networks
+from models.base_regressor import BaseRegressor
+import networks as networks
 
 class MLP(BaseRegressor):
     """

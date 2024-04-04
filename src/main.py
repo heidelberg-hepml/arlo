@@ -3,6 +3,7 @@ import shutil
 import yaml
 import torch
 
+import models
 from models import *
 from documenter import Documenter
 
@@ -45,7 +46,7 @@ def main():
 
     model = params.get("model", "MLP")
     try:
-        model = getattr(Models, model)(params, device, doc)
+        model = getattr(models, model)(params, device, doc)
     except AttributeError:
         raise NotImplementedError(f"build_model: Model class {model} not recognised")
 

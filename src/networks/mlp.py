@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 from itertools import pairwise
 
-from src.vblinear import VBLinear
+from vblinear import VBLinear
 
 class SimpleMLP(nn.Module):
     """

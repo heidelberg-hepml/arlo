@@ -3,8 +3,8 @@ import torch
 import numpy as np
 
 from torch.utils.data import Dataset, DataLoader
-from src.utils import *
-from src.transforms import *
+from utils import *
+from transforms import *
 
 def get_loaders(numpy_file, val_frac, batch_size, transforms, device='cpu', shuffle=True):
 

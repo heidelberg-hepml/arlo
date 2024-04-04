@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
 
-from src.datasets import *
+from datasets import *
 
 class BaseRegressor(nn.Module):
     """
