@@ -37,5 +37,9 @@ class MLP(BaseRegressor):
         amplitude = x[1]
         return features, amplitude
 
-    def pred_batch(self, ):
-        raise NotImplementedError
+    @torch.inference_mode()
+    def pred_batch(self, x):
+        features, amps = self.get_inputs(x)
+
+        pred = self.net(features)
+        return pred.cpu().numpy(), amps.cpu().numpy()

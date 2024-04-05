@@ -153,9 +153,13 @@ class BaseRegressor(nn.Module):
         self.save()
         # implement plotting
         if self.params.get('predict', True):
-            print('predicting: Start prediction', flush=True)
-            preds = self.predict()
-            self.plot_all(preds=preds, truth=self.test_loader.amps) #TODO: only looking at test dl
+            print("predicting: Start prediction", flush=True)
+            preds, amps = self.predict()
+            print("saving true and predicted test amplitudes in pred_amps.npy")
+            np.save(self.doc.basedir+'/pred_amps.npy', preds)
+            np.save(self.doc.basedir+'/true_amps.npy', amps)
+
+            self.plot_all(preds=preds, truth=amps) #TODO: only looking at test dl
 
     def train_one_epoch(self):
         # create list to save train_loss
@@ -206,13 +210,14 @@ class BaseRegressor(nn.Module):
     @torch.inference_mode()
     def predict(self, ):
     #TODO: Only the test dataset or everything?
-        amps = np.array([])
+        amps_pred = np.array([])
+        amps_true = np.array([])
         for batch_id, x in enumerate(self.test_loader):
-            batch_amp = self.pred_batch(x)
+            batch_amps_pred, batch_amps_true = self.pred_batch(x)
             
-            amps = np.append(amps, batch_amp.item())
-            
-        return amps
+            amps_pred = np.append(amps_pred, batch_amps_pred)
+            amps_true = np.append(amps_true, batch_amps_true)
+        return amps_pred, amps_true
 
 
     def plot_all(self, preds, truth):
