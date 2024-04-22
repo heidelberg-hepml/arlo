@@ -25,7 +25,7 @@ class BaseRegressor(nn.Module):
         self.params = params
         self.device = device
         self.doc = doc
-        
+
         self.transforms = self.params.get('transforms', None)
         self.bayesian = self.params.get('bayesian', False)
         self.batch_size = self.params.get('batch_size', 256)
@@ -51,7 +51,7 @@ class BaseRegressor(nn.Module):
                 self.device,
                 shuffle=True,
                 )
-        
+
         self.use_scheduler = self.params.get('use_scheduler', False)
         self.train_losses = np.array([])
         self.train_losses_epoch = np.array([])
@@ -69,7 +69,7 @@ class BaseRegressor(nn.Module):
             print(f"train_model: Logging to log_dir {log_dir}")
         else:
             print("train_model: log set to False. No logs will be written")
-    
+
     def set_optimizer(self, steps_per_epoch=1, params=None):
         """ Initialize optimizer and learning rate scheduling """
         if params is None:
@@ -137,7 +137,7 @@ class BaseRegressor(nn.Module):
             if (self.epoch + 1) % self.val_interval == 0:
                 self.eval()
                 self.validate_one_epoch()
-            
+
             if epoch==0:
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
@@ -148,7 +148,7 @@ class BaseRegressor(nn.Module):
         self.params['train_time'] = traintime
         print(
             f"train_model: Finished training {n_epochs} epochs after {traintime:.2f} s = {traintime / 60:.2f} min = {traintime / 60 ** 2:.2f} h.", flush=True)
-        
+
         print("train_model: Saving final model: ", flush=True)
         self.save()
         # implement plotting
@@ -160,6 +160,7 @@ class BaseRegressor(nn.Module):
             np.save(self.doc.basedir+'/true_amps.npy', amps)
 
             self.plot_all(preds=preds, truth=amps) #TODO: only looking at test dl
+
 
     def train_one_epoch(self):
         # create list to save train_loss
@@ -193,7 +194,7 @@ class BaseRegressor(nn.Module):
 
     @torch.inference_mode()
     def validate_one_epoch(self):
-        
+
         val_losses = np.array([])
         # iterate batch wise over input
         for batch_id, x in enumerate(self.val_loader):
@@ -214,7 +215,7 @@ class BaseRegressor(nn.Module):
         amps_true = np.array([])
         for batch_id, x in enumerate(self.test_loader):
             batch_amps_pred, batch_amps_true = self.pred_batch(x)
-            
+
             amps_pred = np.append(amps_pred, batch_amps_pred)
             amps_true = np.append(amps_true, batch_amps_true)
         return amps_pred, amps_true
@@ -222,7 +223,20 @@ class BaseRegressor(nn.Module):
 
     def plot_all(self, preds, truth):
         raise NotImplementedError
-    
+        # fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
+
+        # bins=np.logspace(-9, -3, 21)
+        # axs.hist(amp, histtype='stepfilled', fill=None, bins=bins )
+        # axs.hist(preds, histtype='stepfilled', fill=None, bins=bins )
+
+        # axs.set_yscale( 'log' )
+        # axs.set_xscale( 'log' )
+
+        # axs.set_xlabel( "truth amplitudes" )
+        # axs.set_ylabel( "number of events" )
+
+        # fig.tight_layout()
+
     def save(self, epoch=""):
         """ Save the model, and more if needed"""
         torch.save({#"opt": self.optim.state_dict(),
