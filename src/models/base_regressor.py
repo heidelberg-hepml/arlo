@@ -8,6 +8,7 @@ import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
 
 from datasets import *
+from plotting import Plots
 
 class BaseRegressor(nn.Module):
     """
@@ -222,20 +223,8 @@ class BaseRegressor(nn.Module):
 
 
     def plot_all(self, preds, truth):
-        raise NotImplementedError
-        # fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
-
-        # bins=np.logspace(-9, -3, 21)
-        # axs.hist(amp, histtype='stepfilled', fill=None, bins=bins )
-        # axs.hist(preds, histtype='stepfilled', fill=None, bins=bins )
-
-        # axs.set_yscale( 'log' )
-        # axs.set_xscale( 'log' )
-
-        # axs.set_xlabel( "truth amplitudes" )
-        # axs.set_ylabel( "number of events" )
-
-        # fig.tight_layout()
+        plots = Plots(preds, truth, self.doc, self.params)
+        plots.plot_amplitudes(preds, truth)
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""

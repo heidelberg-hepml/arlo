@@ -44,6 +44,3 @@ class MLP(BaseRegressor):
         pred = self.net(features)
         return pred.cpu().numpy(), amps.cpu().numpy()
 
-    def plot_all(self, preds, truth):
-        raise NotImplementedError
-
