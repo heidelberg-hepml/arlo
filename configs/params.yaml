@@ -8,7 +8,7 @@ batch_size: 256
 
 bayesian: False
 transforms: {
-
+  LogAmp: {},
 
     }
 
@@ -20,8 +20,8 @@ use_scheduler: True
 lr_scheduler: one_cycle_lr
 max_lr: 1.e-3
 
-n_epochs: 100
-cycle_epochs: 100
+n_epochs: 50
+cycle_epochs: 50
 
 # Model
 network: SimpleMLP

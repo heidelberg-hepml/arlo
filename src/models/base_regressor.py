@@ -8,6 +8,7 @@ import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
 
 from datasets import *
+from utils import *
 from plotting import Plots
 
 class BaseRegressor(nn.Module):
@@ -26,8 +27,8 @@ class BaseRegressor(nn.Module):
         self.params = params
         self.device = device
         self.doc = doc
-
-        self.transforms = self.params.get('transforms', None)
+        
+        self.transforms = get_transformations(params.get('transforms', None))
         self.bayesian = self.params.get('bayesian', False)
         self.batch_size = self.params.get('batch_size', 256)
         self.val_interval = self.params.get('val_interval', 10)
@@ -219,6 +220,11 @@ class BaseRegressor(nn.Module):
 
             amps_pred = np.append(amps_pred, batch_amps_pred)
             amps_true = np.append(amps_true, batch_amps_true)
+
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
+            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
         return amps_pred, amps_true
 
 
