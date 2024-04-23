@@ -8,13 +8,13 @@ from models import *
 from documenter import Documenter
 
 def main():
-    parser = argparse.ArgumentParser(description='ArloOnSpot: LO Amplitudes Regression studies')
+    parser = argparse.ArgumentParser(description='ArloOnSpot: (N)LO Amplitudes Regression studies')
     parser.add_argument('param_file', help='yaml parameters file')
     parser.add_argument('-c', '--use_cuda', action='store_true', default=False,)
     parser.add_argument('-p', '--plot', action='store_true', default=False,)
     parser.add_argument('-d', '--model_dir', default=None,)
     parser.add_argument('-ep', '--epoch', default='')
-    parser.add_argument('-g', '--generate', action='store_true', default=False)
+    parser.add_argument('-r', '--predict', action='store_true', default=False)
     parser.add_argument('--which_cuda', default=0) 
 
     args = parser.parse_args()
@@ -53,15 +53,14 @@ def main():
     if not args.plot:
         model.run_training()
     else:
-        if args.generate:
+        if args.predict:
             model.load(args.epoch)
-            if params.get("reconstruct", False):
-                x, c = model.reconstruct_n()
-            else:
-                x, c = model.sample_n()
-            model.plot_samples(x, c, name=f"{args.epoch}")
+            amps_pred, amps_true = model.predict()
+            model.plot_all(amps_pred, amps_true)
         else:
-            model.plot_saved_samples(name=f"{args.epoch}")
+            amps_pred = np.load(doc.basedir+'/pred_amps.npy')
+            amps_true = np.load(doc.basedir+'/true_amps.npy')
+            model.plot_all(amps_pred, amps_true)
 
     # save parameter file with new entries
     with open(doc.get_file('final_params.yaml'), 'w') as f:
