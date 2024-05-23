@@ -2,6 +2,7 @@ import argparse
 import shutil
 import yaml
 import torch
+import numpy as np
 
 import models
 from models import *
@@ -15,7 +16,7 @@ def main():
     parser.add_argument('-d', '--model_dir', default=None,)
     parser.add_argument('-ep', '--epoch', default='')
     parser.add_argument('-r', '--predict', action='store_true', default=False)
-    parser.add_argument('--which_cuda', default=0) 
+    parser.add_argument('--which_cuda', default=0)
 
     args = parser.parse_args()
 
@@ -35,7 +36,7 @@ def main():
         shutil.copy(args.param_file, doc.get_file('params.yaml'))
     except shutil.SameFileError:
         pass
- 
+
     dtype = params.get('dtype', '')
     if dtype=='float64':
         torch.set_default_dtype(torch.float64)
@@ -54,12 +55,13 @@ def main():
         model.run_training()
     else:
         if args.predict:
+            model.run_training()
             model.load(args.epoch)
             amps_pred, amps_true = model.predict()
             model.plot_all(amps_pred, amps_true)
         else:
-            amps_pred = np.load(doc.basedir+'/pred_amps.npy')
-            amps_true = np.load(doc.basedir+'/true_amps.npy')
+            amps_pred = np.load('/Users/nina/Documents/Projects/ML/arlo/src/../results/20240513_100350_testing/pred_amps.npy') #np.load(doc.basedir+'/pred_amps.npy')
+            amps_true = np.load('/Users/nina/Documents/Projects/ML/arlo/src/../results/20240513_100350_testing/true_amps.npy') #np.load(doc.basedir+'/true_amps.npy')
             model.plot_all(amps_pred, amps_true)
 
     # save parameter file with new entries
@@ -69,4 +71,4 @@ def main():
 if __name__=='__main__':
     main()
 
- 
+

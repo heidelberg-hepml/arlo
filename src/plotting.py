@@ -12,8 +12,8 @@ class Plots:
         fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
 
         bins=np.logspace(-9, -3, 21)
-        axs.hist(self.true_amps, histtype='stepfilled', fill=None, bins=bins )
-        axs.hist(self.pred_amps, histtype='stepfilled', fill=None, bins=bins )
+        axs.hist(self.true_amps, histtype='step', bins=bins, color='r', label='true' )
+        axs.hist(self.pred_amps, histtype='step', bins=bins, label='pred' )
 
         axs.set_yscale( 'log' )
         axs.set_xscale( 'log' )
@@ -21,5 +21,7 @@ class Plots:
         axs.set_xlabel( "truth amplitudes" )
         axs.set_ylabel( "number of events" )
 
-        fig.tight_layout() 
+        axs.legend()
+
+        fig.tight_layout()
         fig.savefig(self.doc.basedir+'/hist_test_amps.pdf', format='pdf')
