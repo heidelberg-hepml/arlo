@@ -60,8 +60,8 @@ def main():
             amps_pred, amps_true = model.predict()
             model.plot_all(amps_pred, amps_true)
         else:
-            amps_pred = np.load('/Users/nina/Documents/Projects/ML/arlo/src/../results/20240513_100350_testing/pred_amps.npy') #np.load(doc.basedir+'/pred_amps.npy')
-            amps_true = np.load('/Users/nina/Documents/Projects/ML/arlo/src/../results/20240513_100350_testing/true_amps.npy') #np.load(doc.basedir+'/true_amps.npy')
+            amps_pred = np.load(doc.basedir+'/pred_amps.npy')
+            amps_true = np.load(doc.basedir+'/true_amps.npy')
             model.plot_all(amps_pred, amps_true)
 
     # save parameter file with new entries

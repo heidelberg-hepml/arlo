@@ -30,6 +30,7 @@ class BaseRegressor(nn.Module):
         
         self.transforms = get_transformations(params.get('transforms', None))
         self.bayesian = self.params.get('bayesian', False)
+        self.repulsive = self.params.get('repulsive', False)
         self.batch_size = self.params.get('batch_size', 256)
         self.val_interval = self.params.get('val_interval', 10)
 
@@ -76,13 +77,18 @@ class BaseRegressor(nn.Module):
         """ Initialize optimizer and learning rate scheduling """
         if params is None:
             params = self.params
+        if self.bayesian or self.repulsive:
+            prior_width = self.params.get('prior_width', 1.)
+            weight_decay = 1 / (2*self.n_traindata*prior_width**2)
+        else:
+            weight_decay = params.get("weight_decay", 0.)
 
         self.optimizer = torch.optim.AdamW(
                 self.net.parameters(),
                 lr = params.get("lr", 0.0002),
                 betas = params.get("betas", [0.9, 0.999]),
                 eps = params.get("eps", 1e-6),
-                weight_decay = params.get("weight_decay", 0.)
+                weight_decay = weight_decay
                 )
         self.set_scheduler(self.optimizer, params, steps_per_epoch)
 

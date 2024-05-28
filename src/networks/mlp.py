@@ -1,3 +1,4 @@
+import math
 import torch
 import torch.nn as nn
 from itertools import pairwise
@@ -20,6 +21,8 @@ class SimpleMLP(nn.Module):
             'output_dim': 1,
             'hidden_dim': [256, 256, 256],
             'bayesian': False,
+            'repulsive': False,
+            'channels': None,
             }
 
         for k, p in defaults.items():
@@ -27,12 +30,14 @@ class SimpleMLP(nn.Module):
             
         all_dims = [self.input_dim] + self.hidden_dim
         layer_type = VBLinear if self.bayesian else nn.Linear
+        layer_type = StackedLinear if self.repulsive else nn.Linear
         
         self.blocks = nn.ModuleList([
-            SimpleBlock(n, m, bayesian=self.bayesian) for i, (n, m) in enumerate(pairwise(all_dims))
+            SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels) for i, (n, m) in enumerate(pairwise(all_dims))
             ])
         
-        self.output_layer = layer_type(all_dims[-1], self.output_dim)
+        self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels) if self.repulsive \
+                                else layer_type(all_dims[-1], self.output_dim)
 
     def forward(self, x):
         for block in self.blocks:
@@ -41,15 +46,20 @@ class SimpleMLP(nn.Module):
         return x
 
 class SimpleBlock(nn.Module):
-    def __init__(self, input_dim, output_dim, dropout=0.0, activation=nn.ReLU, bayesian=False):
+    def __init__(self, input_dim, output_dim, dropout=0.0, activation=nn.ReLU, bayesian=False,
+                        repulsive=False, channels=None):
         super().__init__()
         self.input_dim = input_dim
         self.output_dim = output_dim
         self.bayesian = bayesian
+        self.repulsive = repulsive
         self.dropout = dropout
-
-        self.linear = VBLinear(self.input_dim, self.output_dim) if self.bayesian \
-                                else nn.Linear(self.input_dim, self.output_dim)
+        if self.bayesian:
+            self.linear = VBLinear(self.input_dim, self.output_dim)
+        elif self.repulsive:
+            self.linear = StackedLinear(self.input_dim, self.output_dim, channels)
+        else:
+            self.linear = nn.Linear(self.input_dim, self.output_dim)
         self.activation = activation()
         self.dropout = nn.Dropout(self.dropout)
         #mayba add normalization layer
@@ -60,3 +70,24 @@ class SimpleBlock(nn.Module):
         if self.dropout != 0:
             x = self.dropout(x)
         return x
+
+class StackedLinear(nn.Module):
+    "Efficient implementation of linear layers for ensembles of networks"
+    def __init__(self, in_features, out_features, channels):
+        super().__init__()
+        self.in_features = in_features
+        self.out_features = out_features 
+        self.channels = channels 
+        self.weight = nn.Parameter(torch.empty((channels, out_features, in_features))) 
+        self.bias = nn.Parameter(torch.empty((channels, out_features)))
+        self.reset_parameters() 
+    
+    def reset_parameters(self): 
+        for i in range(self.channels): 
+            torch.nn.init.kaiming_uniform_(self.weight[i], a=math.sqrt(5)) 
+            fan_in, _ = torch.nn.init._calculate_fan_in_and_fan_out(self.weight[i]) 
+            bound = 1 / math.sqrt(fan_in) if fan_in > 0 else 0 
+            torch.nn.init.uniform_(self.bias[i], -bound, bound) 
+    
+    def forward(self, input): 
+        return torch.baddbmm(self.bias[:,None,:], input, self.weight.transpose(1,2)) 
