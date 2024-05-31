@@ -29,8 +29,12 @@ class SimpleMLP(nn.Module):
             setattr(self, k, self.params[k] if k in params else p)
             
         all_dims = [self.input_dim] + self.hidden_dim
-        layer_type = VBLinear if self.bayesian else nn.Linear
-        layer_type = StackedLinear if self.repulsive else nn.Linear
+        if self.bayesian:
+            layer_type = VBLinear
+        elif self.repulsive:
+            layer_type = StackedLinear
+        else:
+            nn.Linear
         
         self.blocks = nn.ModuleList([
             SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels) for i, (n, m) in enumerate(pairwise(all_dims))

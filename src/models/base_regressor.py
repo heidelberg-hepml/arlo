@@ -35,6 +35,8 @@ class BaseRegressor(nn.Module):
         self.val_interval = self.params.get('val_interval', 10)
 
         self.net = self.define_model()
+        print("init_model: architecture")
+        print(self.net)
         param_count = sum(p.numel() for p in self.net.parameters() if p.requires_grad)
         print(f'init model: Model has {param_count} parameters')
         self.params['parameter_count'] = param_count
@@ -77,7 +79,7 @@ class BaseRegressor(nn.Module):
         """ Initialize optimizer and learning rate scheduling """
         if params is None:
             params = self.params
-        if self.bayesian or self.repulsive:
+        if self.repulsive:
             prior_width = self.params.get('prior_width', 1.)
             weight_decay = 1 / (2*self.n_traindata*prior_width**2)
         else:
@@ -145,7 +147,6 @@ class BaseRegressor(nn.Module):
             if (self.epoch + 1) % self.val_interval == 0:
                 self.eval()
                 self.validate_one_epoch()
-
             if epoch==0:
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
@@ -168,7 +169,6 @@ class BaseRegressor(nn.Module):
             np.save(self.doc.basedir+'/true_amps.npy', amps)
 
             self.plot_all(preds=preds, truth=amps) #TODO: only looking at test dl
-
 
     def train_one_epoch(self):
         # create list to save train_loss

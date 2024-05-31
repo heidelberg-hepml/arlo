@@ -7,7 +7,7 @@ import networks as networks
 
 class RepulsiveEnsemble(BaseRegressor):
     """
-    Simple MLP class for regression
+    Class which trains a repulsive ensemble
     """
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
@@ -38,7 +38,7 @@ class RepulsiveEnsemble(BaseRegressor):
         k = self.kernel(amp_loss, amp_loss.detach())
 
         amp_mean, amp_std = amp_loss.mean(dim=1), amp_loss.std(dim=1)
-        loss = torch.sum(amp_mean + (k.sum(dim=1) / k.detach().sum(dim=1) - 1) / len(x), dim=0)
+        loss = torch.sum(amp_mean + (k.sum(dim=1) / k.detach().sum(dim=1) - 1) / self.n_traindata, dim=0)
         return loss
 
     def get_inputs(self, x):#TODO: add weights if needed
