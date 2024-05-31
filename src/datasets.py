@@ -50,6 +50,21 @@ class ARLODataset(Dataset):
         self.features = torch.tensor(self.features, dtype=torch.get_default_dtype()).to(device)
         self.amps = torch.tensor(self.amps, dtype=torch.get_default_dtype()).to(device)
 
+        total_size = len(self.features)
+        trn_size = int(0.7 * total_size)
+        test_size = int(0.2 * total_size)
+        val_size = total_size - trn_size - test_size
+
+        if split == 'train':
+            self.features = self.features[:trn_size]
+            self.amps = self.amps[:trn_size]
+        elif split == 'test':
+            self.features = self.features[trn_size:trn_size+test_size]
+            self.amps = self.amps[trn_size:trn_size+test_size]
+        elif split == 'valid':
+            self.features = self.features[trn_size+test_size:]
+            self.amps = self.amps[trn_size+test_size:]
+
     def __len__(self, ):
         return len(self.amps)
 
