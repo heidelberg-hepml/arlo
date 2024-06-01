@@ -6,18 +6,18 @@ from torch.utils.data import Dataset, DataLoader
 from utils import *
 from transforms import *
 
-def get_loaders(numpy_file, val_frac, batch_size, transforms, device='cpu', shuffle=True):
+def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu', shuffle=True):
 
     print("Dict of preprocessing is: ")
     print(transforms)
 
-    train_dataset = ARLODataset(numpy_file, val_frac=val_frac, transform=transforms,
+    train_dataset = ARLODataset(numpy_file, split_fractions=split_fractions, transform=transforms,
                                 split='train', device=device)
     
-    test_dataset = ARLODataset(numpy_file, val_frac=val_frac, transform=transforms,
+    test_dataset = ARLODataset(numpy_file, split_fractions=split_fractions, transform=transforms,
                                 split='test', device=device)
     
-    val_dataset = ARLODataset(numpy_file, val_frac=val_frac, transform=transforms,
+    val_dataset = ARLODataset(numpy_file, split_fractions=split_fractions, transform=transforms,
                               split='valid', device=device)
 
     train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
@@ -34,9 +34,13 @@ class ARLODataset(Dataset):
     """
     Dataset for ArloOnSpot
         numpy_file: path to numpy file with amplitudes
+        split_fractions: split between test/train/val
+        transform: set of preprocessing tranformations
+        split: train/test/valid
+        device: cpu or gpu
 
     """
-    def __init__(self, numpy_file, val_frac=0.2, transform=None, split=None,
+    def __init__(self, numpy_file, split_fractions=[0.7, 0.2, 0.1], transform=None, split=None,
             device='cpu'):
 
         self.data = np.load(numpy_file)
@@ -51,8 +55,8 @@ class ARLODataset(Dataset):
         self.amps = torch.tensor(self.amps, dtype=torch.get_default_dtype()).to(device)
 
         total_size = len(self.features)
-        trn_size = int(0.7 * total_size)
-        test_size = int(0.2 * total_size)
+        trn_size = int(split_fractions[0] * total_size)
+        test_size = int(split_fractions[1] * total_size)
         val_size = total_size - trn_size - test_size
 
         if split == 'train':
