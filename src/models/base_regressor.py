@@ -28,7 +28,7 @@ class BaseRegressor(nn.Module):
         self.device = device
         self.doc = doc
         
-        self.transforms = get_transformations(params.get('transforms', None))
+        self.transforms = get_transformations(params.get('transforms', None), self.doc)
         self.bayesian = self.params.get('bayesian', False)
         self.repulsive = self.params.get('repulsive', False)
         self.batch_size = self.params.get('batch_size', 256)

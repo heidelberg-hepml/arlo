@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import torch
 
@@ -12,20 +14,42 @@ class LogAmp(object):
             transf_amp = np.log(amps)
         return features, transf_amp
 
-class ExpandRepulsive(object):
+class StandardizeFromFile(object):
     """
-    Expand features and amplitudes to create
-    the input for a repulsive ensemble
+    Standardize features 
+        mean_path: path to `.npy` file containing means of the features 
+        std_path: path to `.npy` file containing standard deviations of the features
+        create: whether or not to calculate and save mean/std based on first call
     """
-    def __init__(self, channels=1):
-        self.channels = channels
+
+    def __init__(self, model_dir):
+
+        self.model_dir = model_dir
+        self.mean_path = os.path.join(model_dir, 'means.npy')
+        self.std_path = os.path.join(model_dir, 'stds.npy')
+        self.dtype = torch.get_default_dtype()
+        try:
+            # load from file
+            self.mean = torch.from_numpy(np.load(self.mean_path)).to(self.dtype)
+            self.std = torch.from_numpy(np.load(self.std_path)).to(self.dtype)
+            self.written = True
+        except FileNotFoundError:
+            self.written = False
+
+    def write(self, features, amps):
+        self.mean = features.mean(axis=0)
+        self.std = features.std(axis=0)
+        np.save(self.mean_path, self.mean)
+        np.save(self.std_path, self.std)
+        self.written = True
 
     def __call__(self, features, amps, rev=False):
         if rev:
-            pass
+            transformed = features*self.std + self.mean
         else:
-            dims = features.shape
-            transf_features = np.broadcast_to(features, (self.channels, dims[0], dims[1]))
-            transf_amps = np.broadcast_to(amps, (self.channels, dims[0]))
-        return transf_features, transf_amps
+            if not self.written:
+                self.write(features, amps)
+            transformed = (features - self.mean)/(self.std + 1.e-10)
+        return transformed, amps
+
 

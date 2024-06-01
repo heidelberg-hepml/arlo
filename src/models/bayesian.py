@@ -38,12 +38,11 @@ class Bayesian(BaseRegressor):
 
         pred = self.net(features)
         mu, logsigma2 = pred[:,0], pred[:,1]
-        print(mu, logsigma2)
-        return None
-#        amp_loss = 0.5*((mu-truth)**2/logsigma2.exp() + logsigma2)
-#        kl_loss = self.get_kl()
-#        loss = (amp_loss).mean() #+ kl_loss/self.n_traindata
-#        return loss
+
+        amp_loss = 0.5*((mu-truth)**2/logsigma2.exp() + logsigma2)
+        kl_loss = self.get_kl()
+        loss = (amp_loss).mean() + kl_loss/self.n_traindata
+        return loss
 
     def get_inputs(self, x):#TODO: add weights if needed
         features = x[0]
