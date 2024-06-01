@@ -81,7 +81,7 @@ class StackedLinear(nn.Module):
         super().__init__()
         self.in_features = in_features
         self.out_features = out_features 
-        self.channels = channels 
+        self.channels = channels
         self.weight = nn.Parameter(torch.empty((channels, out_features, in_features))) 
         self.bias = nn.Parameter(torch.empty((channels, out_features)))
         self.reset_parameters() 

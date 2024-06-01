@@ -50,7 +50,7 @@ class BaseRegressor(nn.Module):
     def prepare_training(self, ):
         self.train_loader, self.test_loader, self.val_loader = get_loaders(
                 self.params.get('file_path'),
-                self.params.get('val_frac', 0.2),
+                self.params.get('split_fractions', [0.7,0.2,0.1]),
                 self.params.get('batch_size', 256),
                 self.transforms,
                 self.device,

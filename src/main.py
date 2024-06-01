@@ -46,6 +46,7 @@ def main():
         torch.set_default_dtype(torch.float32)
 
     model = params.get("model", "MLP")
+    print('model: ', model)
     try:
         model = getattr(models, model)(params, device, doc)
     except AttributeError:

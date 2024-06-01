@@ -54,6 +54,7 @@ class ARLODataset(Dataset):
         self.features = torch.tensor(self.features, dtype=torch.get_default_dtype()).to(device)
         self.amps = torch.tensor(self.amps, dtype=torch.get_default_dtype()).to(device)
 
+
         total_size = len(self.features)
         trn_size = int(split_fractions[0] * total_size)
         test_size = int(split_fractions[1] * total_size)
