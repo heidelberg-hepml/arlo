@@ -58,8 +58,8 @@ def main():
         if args.predict:
             model.run_training()
             model.load(args.epoch)
-            amps_pred, amps_true = model.predict()
-            model.plot_all(amps_pred, amps_true)
+            amps_pred, amps_true, amps_mean, amps_std = model.predict()
+            model.plot_all(amps_pred, amps_true, amps_mean, amps_std)
         else:
             amps_pred = np.load(doc.basedir+'/pred_amps.npy')
             amps_true = np.load(doc.basedir+'/true_amps.npy')

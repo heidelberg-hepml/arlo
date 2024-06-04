@@ -74,6 +74,8 @@ class BaseRegressor(nn.Module):
             print(f"train_model: Logging to log_dir {log_dir}")
         else:
             print("train_model: log set to False. No logs will be written")
+        
+
 
     def set_optimizer(self, steps_per_epoch=1, params=None):
         """ Initialize optimizer and learning rate scheduling """
@@ -173,6 +175,10 @@ class BaseRegressor(nn.Module):
     def train_one_epoch(self):
         # create list to save train_loss
         train_losses = np.array([])
+        train_mean = []
+        train_std = []
+        N_amp = []
+
 
         # iterate batch wise over input
         for batch_id, x in enumerate(self.train_loader):
@@ -181,6 +187,14 @@ class BaseRegressor(nn.Module):
 
             # calculate batch loss
             loss = self.batch_loss(x)
+
+            # get number of samples, number of amplitudes, mean, std
+            N_sample, N_amps, mean, std = self.batch_statistics(x)
+            
+            # Append batch means and stds to the list
+            train_mean.append(mean.detach().cpu().numpy())
+            train_std.append(std.detach().cpu().numpy())
+            N_amp.append(N_amps)
 
             if np.isfinite(loss.item()):
                 loss.backward()
@@ -199,6 +213,16 @@ class BaseRegressor(nn.Module):
             if self.use_scheduler:
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
+        
+        train_mean = np.concatenate(train_mean, axis=1)
+        train_std = np.concatenate(train_std, axis=1)
+        N_amp = np.sum(N_amp)
+        print("N_amps: ", N_amp)
+        print("N_samp: ", N_sample)
+        print("mean: ", train_mean)
+        print("std: ", train_std)
+
+        
 
     @torch.inference_mode()
     def validate_one_epoch(self):

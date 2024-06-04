@@ -13,6 +13,7 @@ class Bayesian(BaseRegressor):
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
 
+
     def define_model(self, ):
         """
         Build the network
@@ -82,3 +83,29 @@ class Bayesian(BaseRegressor):
         """ samples a new random state for the Bayesian layers """
         for layer in self.bayesian_layers:
             layer.reset_random()
+
+    def batch_statistics(self, x):
+        """
+        Calculating mean and standard deviation per batch
+        """
+        #TODO - Check if working correctly
+        features, amplitudes = self.get_inputs(x)        
+        mean = []
+        logstd = []
+        predictions = []
+        N_samp = 10
+        self.sample_random_state()
+        for _ in range(N_samp):
+            pred = self.net(features)
+            predictions.append(pred)
+            mu, logsigma2 = pred[:,0], pred[:,1]
+            mean.append(mu)
+            logstd.append(logsigma2)
+        
+        predictions = torch.stack(predictions)
+        pred_mean = torch.stack(mean)
+        pred_std = torch.stack(logstd)
+        N_amps = len(amplitudes)
+        return N_samp, N_amps, pred_mean, pred_std
+        
+        
