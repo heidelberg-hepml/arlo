@@ -195,6 +195,9 @@ class BaseRegressor(nn.Module):
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
         return amps_pred, amps_true
 
+    @torch.inference_mode()
+    def predict_werrors(self, ):
+        pass
 
     def plot_all(self, preds, truth):
         plots = Plots(preds, truth, self.doc, self.params)

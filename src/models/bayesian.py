@@ -152,6 +152,24 @@ class Bayesian(BaseRegressor):
             layer.reset_random()
 
     @torch.inference_mode()
+    def predict_werrors(self, ):
+        amps_pred = np.array([])
+        amps_true = np.array([])
+        n_samp = 10
+        for _ in range(N_samp): #loop over samples
+            for batch_id, x in enumerate(self.test_loader):
+                batch_amps_pred, batch_amps_true = self.batch_statistics(x) # runthe batch statistics
+
+                amps_pred = np.append(amps_pred, batch_amps_pred)
+                amps_true = np.append(amps_true, batch_amps_true)
+
+            dummy_features = np.empty(1)
+            for fn in self.transforms[::-1]:
+                dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
+                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+        #here append to final vector of length #training points and return
+
     def batch_statistics(self, x):
         """
         Calculating mean and standard deviation per batch
