@@ -1,3 +1,4 @@
+
 import os
 import time
 import sys
@@ -74,8 +75,6 @@ class BaseRegressor(nn.Module):
             print(f"train_model: Logging to log_dir {log_dir}")
         else:
             print("train_model: log set to False. No logs will be written")
-        
-
 
     def set_optimizer(self, steps_per_epoch=1, params=None):
         """ Initialize optimizer and learning rate scheduling """
@@ -173,73 +172,12 @@ class BaseRegressor(nn.Module):
             self.plot_all(preds=preds, truth=amps) #TODO: only looking at test dl
 
     def train_one_epoch(self):
-        # create list to save train_loss
-        train_losses = np.array([])
-        train_mean = []
-        train_std = []
-        N_amp = []
-
-
-        # iterate batch wise over input
-        for batch_id, x in enumerate(self.train_loader):
-
-            self.optimizer.zero_grad()
-
-            # calculate batch loss
-            loss = self.batch_loss(x)
-
-            # get number of samples, number of amplitudes, mean, std
-            N_sample, N_amps, mean, std = self.batch_statistics(x)
-            
-            # Append batch means and stds to the list
-            train_mean.append(mean.detach().cpu().numpy())
-            train_std.append(std.detach().cpu().numpy())
-            N_amp.append(N_amps)
-
-            if np.isfinite(loss.item()):
-                loss.backward()
-                self.optimizer.step()
-                train_losses = np.append(train_losses, loss.item())
-
-                if self.use_scheduler:
-                    self.scheduler.step()
-            else:
-                print(f"train_model: Unstable loss. Skipped backprop for epoch {self.epoch}, batch_id {batch_id}")
-
-        self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
-        self.train_losses = np.concatenate([self.train_losses, train_losses], axis=0)
-        if self.log:
-            self.logger.add_scalar("train_losses_epoch", self.train_losses_epoch[-1], self.epoch)
-            if self.use_scheduler:
-                self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
-                                       self.epoch)
-        
-        train_mean = np.concatenate(train_mean, axis=1)
-        train_std = np.concatenate(train_std, axis=1)
-        N_amp = np.sum(N_amp)
-        print("N_amps: ", N_amp)
-        print("N_samp: ", N_sample)
-        print("mean: ", train_mean)
-        print("std: ", train_std)
-
-        
+        pass
 
     @torch.inference_mode()
     def validate_one_epoch(self):
-
-        val_losses = np.array([])
-        # iterate batch wise over input
-        for batch_id, x in enumerate(self.val_loader):
-
-            # calculate batch loss
-            loss = self.batch_loss(x)
-            val_losses = np.append(val_losses, loss.item())
-
-        self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
-        self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
-        if self.log:
-            self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
-
+        pass
+    
     @torch.inference_mode()
     def predict(self, ):
     #TODO: Only the test dataset or everything?

@@ -7,6 +7,9 @@ class Plots:
         self.pred_amps = preds
         self.doc = doc
         self.params = params
+        print("preds: ",len(preds))
+        print("truth: ", len(truth))
+
 
     def plot_amplitudes(self, preds, truth, ):
         fig, axs = plt.subplots( 1, 1, figsize=(7,5) )

@@ -1,4 +1,5 @@
 import math
+import numpy as np
 import torch
 import torch.nn as nn
 
@@ -12,7 +13,6 @@ class Bayesian(BaseRegressor):
     """
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
-
 
     def define_model(self, ):
         """
@@ -31,6 +31,69 @@ class Bayesian(BaseRegressor):
                 self.bayesian_layers.append(module)
         return net
 
+    def train_one_epoch(self):
+        # create list to save train_loss
+        train_losses = np.array([])
+        #kl_term = np.array([])
+        #reco = np.array([])
+        train_mean, train_std, N_samp, N_amp = [], [], [], []
+        
+        self.enable_map()
+        # iterate batch wise over input
+        for batch_id, x in enumerate(self.train_loader):
+
+            self.optimizer.zero_grad()
+
+            # calculate batch loss
+            loss, d_results = self.batch_loss(x)
+
+            if np.isfinite(loss.item()):
+                loss.backward()
+                self.optimizer.step()
+                train_losses = np.append(train_losses, loss.item())
+
+                if self.use_scheduler:
+                    self.scheduler.step()
+            else:
+                print(f"train_model: Unstable loss. Skipped backprop for epoch {self.epoch}, batch_id {batch_id}")
+            
+            if self.log:
+                self.logger.add_scalar("train_losses", loss.item(), 
+                                       batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
+                for key, val in d_results.items():
+                    self.logger.add_scalar(key, val, 
+                                        batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
+            
+            N_ample, N_amps, mean_pred, std_pred = self.batch_statistics(x)
+            train_mean.append(mean_pred.detach().cpu().numpy())
+        self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
+        train_mean = np.concatenate(train_mean, axis=1)  
+        print("mean: ", len(train_mean))
+        
+        self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
+        self.train_losses = np.concatenate([self.train_losses, train_losses], axis=0)
+        if self.log:
+            self.logger.add_scalar("train_losses_epoch", self.train_losses_epoch[-1], self.epoch)
+            if self.use_scheduler:
+                self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
+                                       self.epoch)
+                
+    @torch.inference_mode()
+    def validate_one_epoch(self):
+
+        val_losses = np.array([])
+        # iterate batch wise over input
+        for batch_id, x in enumerate(self.val_loader):
+
+            # calculate batch loss
+            loss, d_results = self.batch_loss(x)
+            val_losses = np.append(val_losses, loss.item())
+
+        self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
+        self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
+        if self.log:
+            self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
+
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -40,10 +103,14 @@ class Bayesian(BaseRegressor):
         pred = self.net(features)
         mu, logsigma2 = pred[:,0], pred[:,1]
 
-        amp_loss = 0.5*((mu-truth)**2/logsigma2.exp() + logsigma2)
+        reco = (mu-truth)**2
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         kl_loss = self.get_kl()
         loss = (amp_loss).mean() + kl_loss/self.n_traindata
-        return loss
+
+        d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
+                    'logl': amp_loss.mean().item()}
+        return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
         features = x[0]
@@ -88,24 +155,20 @@ class Bayesian(BaseRegressor):
         """
         Calculating mean and standard deviation per batch
         """
-        #TODO - Check if working correctly
-        features, amplitudes = self.get_inputs(x)        
-        mean = []
-        logstd = []
-        predictions = []
+        #TODO
+        mean, logstd, predictions = [], [], []
+        features, amplitudes = self.get_inputs(x)
         N_samp = 10
         self.sample_random_state()
         for _ in range(N_samp):
             pred = self.net(features)
-            predictions.append(pred)
             mu, logsigma2 = pred[:,0], pred[:,1]
+            predictions.append(pred)
             mean.append(mu)
             logstd.append(logsigma2)
-        
+
         predictions = torch.stack(predictions)
         pred_mean = torch.stack(mean)
         pred_std = torch.stack(logstd)
         N_amps = len(amplitudes)
         return N_samp, N_amps, pred_mean, pred_std
-        
-        
