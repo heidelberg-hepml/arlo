@@ -151,6 +151,7 @@ class Bayesian(BaseRegressor):
         for layer in self.bayesian_layers:
             layer.reset_random()
 
+    @torch.inference_mode()
     def batch_statistics(self, x):
         """
         Calculating mean and standard deviation per batch
@@ -159,8 +160,9 @@ class Bayesian(BaseRegressor):
         mean, logstd, predictions = [], [], []
         features, amplitudes = self.get_inputs(x)
         N_samp = 10
-        self.sample_random_state()
         for _ in range(N_samp):
+            self.reset_random() # straightforward way to get a different random sample from the bnn
+
             pred = self.net(features)
             mu, logsigma2 = pred[:,0], pred[:,1]
             predictions.append(pred)
