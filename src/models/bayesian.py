@@ -36,7 +36,6 @@ class Bayesian(BaseRegressor):
         train_losses = np.array([])
         #kl_term = np.array([])
         #reco = np.array([])
-        train_mean, train_std, N_samp, N_amp = [], [], [], []
         
         self.enable_map()
         # iterate batch wise over input
@@ -64,11 +63,7 @@ class Bayesian(BaseRegressor):
                     self.logger.add_scalar(key, val, 
                                         batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
             
-            N_ample, N_amps, mean_pred, std_pred = self.batch_statistics(x)
-            train_mean.append(mean_pred.detach().cpu().numpy())
         self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
-        train_mean = np.concatenate(train_mean, axis=1)  
-        print("mean: ", len(train_mean))
         
         self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
         self.train_losses = np.concatenate([self.train_losses, train_losses], axis=0)
@@ -77,6 +72,7 @@ class Bayesian(BaseRegressor):
             if self.use_scheduler:
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
+        prediction_amps, true_amps, mean_amps, sigma2_amps = self.predict_werrors()
                 
     @torch.inference_mode()
     def validate_one_epoch(self):
@@ -93,6 +89,7 @@ class Bayesian(BaseRegressor):
         self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
         if self.log:
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
+        
 
     def batch_loss(self, x):
         """
@@ -155,40 +152,51 @@ class Bayesian(BaseRegressor):
     def predict_werrors(self, ):
         amps_pred = np.array([])
         amps_true = np.array([])
-        n_samp = 10
+        amps_mean = np.array([])
+        amps_std  = np.array([])
+        prediction_amps = np.array([])
+        true_amps = np.array([])
+        mean_amps = np.array([])
+        sigma2_amps = np.array([])
+        N_samp = 10
         for _ in range(N_samp): #loop over samples
             for batch_id, x in enumerate(self.test_loader):
-                batch_amps_pred, batch_amps_true = self.batch_statistics(x) # runthe batch statistics
-
+                batch_amps_pred, batch_amps_true, batch_mean, batch_std= self.batch_statistics(x) # run the batch statistics
+                # append values from each batch 
                 amps_pred = np.append(amps_pred, batch_amps_pred)
                 amps_true = np.append(amps_true, batch_amps_true)
+                amps_mean = np.append(amps_mean, batch_mean)
+                amps_std  = np.append(amps_std, batch_std)
 
             dummy_features = np.empty(1)
             for fn in self.transforms[::-1]:
                 dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
-                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True) #Do we have to do the same for mean and std?
 
         #here append to final vector of length #training points and return
+        prediction_amps = np.append(prediction_amps, amps_pred)
+        true_amps = np.append(true_amps, amps_true)
+        mean_amps = np.append(mean_amps, amps_mean)
+        sigma2_amps = np.append(sigma2_amps, amps_std)
+        
+        return prediction_amps, true_amps, mean_amps, sigma2_amps
+
 
     def batch_statistics(self, x):
         """
         Calculating mean and standard deviation per batch
         """
-        #TODO
-        mean, logstd, predictions = [], [], []
-        features, amplitudes = self.get_inputs(x)
-        N_samp = 10
-        for _ in range(N_samp):
-            self.reset_random() # straightforward way to get a different random sample from the bnn
+        #TODO 
+        # loop is in another function, only get mean and std
+        self.reset_random() # straightforward way to get a different random sample from the bnn
 
-            pred = self.net(features)
-            mu, logsigma2 = pred[:,0], pred[:,1]
-            predictions.append(pred)
-            mean.append(mu)
-            logstd.append(logsigma2)
+        # get mean and std from prediction
+        pred_batch, amp_batch = self.pred_batch(x)
+        mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
 
-        predictions = torch.stack(predictions)
-        pred_mean = torch.stack(mean)
-        pred_std = torch.stack(logstd)
-        N_amps = len(amplitudes)
-        return N_samp, N_amps, pred_mean, pred_std
+        # calculate sigma_stoch, sigma_pred and sigma_tot
+        sigma2 = np.exp(logsigma2)
+        sigma_pred = np.sqrt(np.var(mu))
+        sigma_tot = np.sqrt(sigma_pred**2 + sigma2)
+
+        return pred_batch, amp_batch, mu, sigma2
