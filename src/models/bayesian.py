@@ -106,7 +106,7 @@ class Bayesian(BaseRegressor):
         loss = (amp_loss).mean() + kl_loss/self.n_traindata
 
         d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
-                    'logl': amp_loss.mean().item()}
+                    'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
@@ -115,7 +115,7 @@ class Bayesian(BaseRegressor):
         return features, amplitude
 
     @torch.inference_mode()
-    def pred_batch(self, x):
+    def pred_batch(self, x): # features in network, amps: target/truth
         features, amps = self.get_inputs(x)
         
         pred = self.net(features)
@@ -150,37 +150,42 @@ class Bayesian(BaseRegressor):
 
     @torch.inference_mode()
     def predict_werrors(self, ):
-        amps_pred = np.array([])
-        amps_true = np.array([])
-        amps_mean = np.array([])
-        amps_std  = np.array([])
-        prediction_amps = np.array([])
-        true_amps = np.array([])
-        mean_amps = np.array([])
-        sigma2_amps = np.array([])
-        N_samp = 10
-        for _ in range(N_samp): #loop over samples
-            for batch_id, x in enumerate(self.test_loader):
-                batch_amps_pred, batch_amps_true, batch_mean, batch_std= self.batch_statistics(x) # run the batch statistics
-                # append values from each batch 
-                amps_pred = np.append(amps_pred, batch_amps_pred)
-                amps_true = np.append(amps_true, batch_amps_true)
-                amps_mean = np.append(amps_mean, batch_mean)
-                amps_std  = np.append(amps_std, batch_std)
+        all_amps_pred, all_amps_true, all_amps_mean, all_amps_std = [], [], [], []
+        N_samp = self.params.get("n_sample", 1)
 
+        for _ in range(N_samp):  # Loop over samples
+            amps_pred, amps_true, amps_mean, amps_std = [], [], [], []
+            for batch_id, x in enumerate(self.test_loader):
+                batch_amps_pred, batch_amps_true, batch_mean, batch_std = self.batch_statistics(x)  # Run the batch statistics
+
+                # append values from each batch, use list functions for correct shape
+                amps_pred.extend(batch_amps_pred)
+                amps_true.extend(batch_amps_true)
+                amps_mean.extend(batch_mean)
+                amps_std.extend(batch_std)
+
+            # Convert lists to numpy arrays for transformation
+            # Append the results of this sample to the main lists
+            all_amps_pred.append(np.array(amps_pred))
+            all_amps_true.append(np.array(amps_true))
+            all_amps_mean.append(np.array(amps_mean))
+            all_amps_std.append(np.array(amps_std))
+
+            # Apply transformations in reverse order
+            # Should we apply the transformation to mean and std as well?
             dummy_features = np.empty(1)
             for fn in self.transforms[::-1]:
                 dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
-                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True) #Do we have to do the same for mean and std?
+                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
-        #here append to final vector of length #training points and return
-        prediction_amps = np.append(prediction_amps, amps_pred)
-        true_amps = np.append(true_amps, amps_true)
-        mean_amps = np.append(mean_amps, amps_mean)
-        sigma2_amps = np.append(sigma2_amps, amps_std)
-        
+        # here append to final vector of length # training points, N_samp and return
+        prediction_amps = torch.tensor(np.stack(all_amps_pred, axis=1))
+        true_amps = torch.tensor(np.stack(all_amps_true, axis=1))
+        mean_amps = torch.tensor(np.stack(all_amps_mean, axis=1)) 
+        sigma2_amps = torch.tensor(np.stack(all_amps_std, axis=1))
+
+        # is it better / faster to rewrite it in a way to extract mean and std from the stacked pred in the end?
         return prediction_amps, true_amps, mean_amps, sigma2_amps
-
 
     def batch_statistics(self, x):
         """
@@ -199,4 +204,4 @@ class Bayesian(BaseRegressor):
         sigma_pred = np.sqrt(np.var(mu))
         sigma_tot = np.sqrt(sigma_pred**2 + sigma2)
 
-        return pred_batch, amp_batch, mu, sigma2
+        return pred_batch, amp_batch, mu, logsigma2

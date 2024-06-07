@@ -1,7 +1,7 @@
 #Dataset
 run_name: 'testing'
 file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
-splitting_fractions: [0.7,0.2,0.1]
+split_fractions: [0.7,0.2,0.1]
 batch_size: 256
 
 #Training

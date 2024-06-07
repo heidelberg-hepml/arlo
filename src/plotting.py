@@ -12,7 +12,6 @@ class Plots:
         fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
 
         bins=np.logspace(-9, -3, 21)
-        print(bins)
         axs.hist(self.true_amps, histtype='step', bins=bins, color='r', label='true' )
         axs.hist(self.pred_amps, histtype='step', bins=bins, label='pred' )
 
