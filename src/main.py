@@ -46,7 +46,7 @@ def main():
         torch.set_default_dtype(torch.float32)
 
     model = params.get("model", "MLP")
-    print('model: ', model)
+    
     try:
         model = getattr(models, model)(params, device, doc)
     except AttributeError:
@@ -63,6 +63,9 @@ def main():
         else:
             amps_pred = np.load(doc.basedir+'/pred_amps.npy')
             amps_true = np.load(doc.basedir+'/true_amps.npy')
+            train_data = np.load(doc.basedir+'/train_data.npy')
+            test_data = np.load(doc.basedir+'/test_data.npy')
+            val_data = np.load(doc.basedir+'/val_data.npy')
             model.plot_all(amps_pred, amps_true)
 
     # save parameter file with new entries

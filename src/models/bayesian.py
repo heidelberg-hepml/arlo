@@ -46,6 +46,7 @@ class Bayesian(BaseRegressor):
             # calculate batch loss
             loss, d_results = self.batch_loss(x)
 
+        
             if np.isfinite(loss.item()):
                 loss.backward()
                 self.optimizer.step()
@@ -72,12 +73,12 @@ class Bayesian(BaseRegressor):
             if self.use_scheduler:
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
-        prediction_amps, true_amps, mean_amps, sigma2_amps = self.predict_werrors()
-                
+
     @torch.inference_mode()
     def validate_one_epoch(self):
 
         val_losses = np.array([])
+  
         # iterate batch wise over input
         for batch_id, x in enumerate(self.val_loader):
 
@@ -89,8 +90,29 @@ class Bayesian(BaseRegressor):
         self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
         if self.log:
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
-        
 
+    @torch.inference_mode()
+    def predict(self, ):
+    #TODO: Only the test dataset or everything?
+        amps_pred = np.array([])
+        amps_true = np.array([])
+        for batch_id, x in enumerate(self.test_loader):
+            
+            batch_amps_pred, batch_amps_true = self.pred_batch(x)
+            
+            amps_pred = np.append(amps_pred, batch_amps_pred)
+            amps_true = np.append(amps_true, batch_amps_true)
+
+        # amps_pred, amps_true, amps_mean, amps_sigma2 = self.predict_werrors()
+    
+
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
+            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+        return amps_pred, amps_true
+        
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -98,7 +120,10 @@ class Bayesian(BaseRegressor):
         features, truth = self.get_inputs(x)
 
         pred = self.net(features)
+        
         mu, logsigma2 = pred[:,0], pred[:,1]
+
+        logsigma2 = logsigma2.clamp(-20, 11)
 
         reco = (mu-truth)**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
@@ -107,6 +132,7 @@ class Bayesian(BaseRegressor):
 
         d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
                     'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
+        
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
@@ -116,6 +142,7 @@ class Bayesian(BaseRegressor):
 
     @torch.inference_mode()
     def pred_batch(self, x): # features in network, amps: target/truth
+        
         features, amps = self.get_inputs(x)
         
         pred = self.net(features)
@@ -170,13 +197,14 @@ class Bayesian(BaseRegressor):
             all_amps_true.append(np.array(amps_true))
             all_amps_mean.append(np.array(amps_mean))
             all_amps_std.append(np.array(amps_std))
-
+        
             # Apply transformations in reverse order
             # Should we apply the transformation to mean and std as well?
             dummy_features = np.empty(1)
             for fn in self.transforms[::-1]:
-                dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
-                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+                dummy_features, amps_pred = fn(dummy_features, all_amps_pred, rev=True)
+                dummy_features, amps_true = fn(dummy_features, all_amps_true, rev=True)
+
 
         # here append to final vector of length # training points, N_samp and return
         prediction_amps = torch.tensor(np.stack(all_amps_pred, axis=1))
@@ -197,7 +225,10 @@ class Bayesian(BaseRegressor):
 
         # get mean and std from prediction
         pred_batch, amp_batch = self.pred_batch(x)
+
         mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+        
+        logsigma2 = logsigma2.clip(-20, 11)
 
         # calculate sigma_stoch, sigma_pred and sigma_tot
         sigma2 = np.exp(logsigma2)

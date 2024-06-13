@@ -57,7 +57,7 @@ class BaseRegressor(nn.Module):
                 self.device,
                 shuffle=True,
                 )
-
+        
         self.use_scheduler = self.params.get('use_scheduler', False)
         self.train_losses = np.array([])
         self.train_losses_epoch = np.array([])
@@ -142,6 +142,7 @@ class BaseRegressor(nn.Module):
 
         t_0 = time.time()
         for epoch in range(n_epochs):
+
             self.epoch = epoch
             self.net.train()
             self.train_one_epoch()
@@ -180,20 +181,25 @@ class BaseRegressor(nn.Module):
     
     @torch.inference_mode()
     def predict(self, ):
+        pass
     #TODO: Only the test dataset or everything?
-        amps_pred = np.array([])
-        amps_true = np.array([])
-        for batch_id, x in enumerate(self.test_loader):
-            batch_amps_pred, batch_amps_true = self.pred_batch(x)
+        # amps_pred = np.array([])
+        # amps_true = np.array([])
+        # for batch_id, x in enumerate(self.test_loader):
+        #     batch_amps_pred, batch_amps_true = self.pred_batch(x)
+        #     print("pred batch base")
+        #     # here all are mainly the same!
+        #     # print("test: ", batch_amps_pred.shape)
 
-            amps_pred = np.append(amps_pred, batch_amps_pred)
-            amps_true = np.append(amps_true, batch_amps_true)
+        #     amps_pred = np.append(amps_pred, batch_amps_pred)
+        #     amps_true = np.append(amps_true, batch_amps_true)
+        #     # print("pred batch bayesian")
 
-        dummy_features = np.empty(1)
-        for fn in self.transforms[::-1]:
-            dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
-            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-        return amps_pred, amps_true
+        # dummy_features = np.empty(1)
+        # for fn in self.transforms[::-1]:
+        #     dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
+        #     dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+        # return amps_pred, amps_true
 
     @torch.inference_mode()
     def predict_werrors(self, ):
