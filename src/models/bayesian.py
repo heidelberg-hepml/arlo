@@ -19,7 +19,6 @@ class Bayesian(BaseRegressor):
         Build the network
         """
         net = self.params.get("network", "Mlp")
-        self.channels = self.params.get("channels", None)
         self.bayesian_layers = []
         try:
             net = getattr(networks, net)(self.params).to(self.device)
@@ -29,6 +28,8 @@ class Bayesian(BaseRegressor):
         for _, module in net.named_modules():
             if isinstance(module, VBLinear):
                 self.bayesian_layers.append(module)
+
+        print(self.bayesian_layers)
         return net
 
     def train_one_epoch(self):
@@ -95,11 +96,11 @@ class Bayesian(BaseRegressor):
 
         pred = self.net(features)
         mu, logsigma2 = pred[:,0], pred[:,1]
-
-        reco = (mu-truth)**2
+       
+        reco = (mu[:,None]-truth)**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         kl_loss = self.get_kl()
-        loss = (amp_loss).mean() + kl_loss/self.n_traindata
+        loss = torch.mean(amp_loss) + kl_loss/self.n_traindata
 
         d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
                     'logl': amp_loss.mean().item()}
@@ -114,9 +115,11 @@ class Bayesian(BaseRegressor):
     def pred_batch(self, x):
         features, amps = self.get_inputs(x)
         
+        self.enable_map()
         pred = self.net(features)
-        
-        return pred.cpu().numpy(), amps.cpu().numpy()
+        mu, logsigma2 = pred[:,0], pred[:,1]
+
+        return mu.cpu().numpy(), amps.cpu().numpy()
 
     def set_bayesian_std_grad(self, requires_grad):
         for layer in self.bayesian_layers:

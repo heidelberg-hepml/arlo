@@ -23,10 +23,13 @@ class SimpleMLP(nn.Module):
             'bayesian': False,
             'repulsive': False,
             'channels': None,
+            'activation': 'nn.ReLU'
             }
 
         for k, p in defaults.items():
             setattr(self, k, self.params[k] if k in params else p)
+
+        self.activation = eval(self.activation)
             
         all_dims = [self.input_dim] + self.hidden_dim
         if self.bayesian:
@@ -34,10 +37,11 @@ class SimpleMLP(nn.Module):
         elif self.repulsive:
             layer_type = StackedLinear
         else:
-            nn.Linear
+            layer_type = nn.Linear
         
         self.blocks = nn.ModuleList([
-            SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels) for i, (n, m) in enumerate(pairwise(all_dims))
+            SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels, 
+                            activation=self.activation) for i, (n, m) in enumerate(pairwise(all_dims))
             ])
         
         self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels) if self.repulsive \

@@ -38,18 +38,26 @@ class StandardizeFromFile(object):
 
     def write(self, features, amps):
         self.mean = features.mean(axis=0)
+        amp_mean = amps.mean(0)
+        self.mean = np.concatenate((self.mean, amp_mean), axis=-1)
+
         self.std = features.std(axis=0)
+        amp_std = amps.std(axis=0)
+        self.std = np.concatenate((self.std, amp_std), axis=-1)
+
         np.save(self.mean_path, self.mean)
         np.save(self.std_path, self.std)
         self.written = True
 
     def __call__(self, features, amps, rev=False):
         if rev:
-            transformed = features*self.std + self.mean
+            transformed = features*self.std[:-1] + self.mean[:-1]
+            t_amps = amps*self.std[-1] + self.mean[-1]
         else:
             if not self.written:
                 self.write(features, amps)
-            transformed = (features - self.mean)/(self.std + 1.e-10)
-        return transformed, amps
+            transformed = (features - self.mean[:-1])/(self.std[:-1] + 1.e-10)
+            t_amps = (amps - self.mean[-1])/(self.std[-1] + 1.e-10)
+        return transformed, t_amps
 
 
