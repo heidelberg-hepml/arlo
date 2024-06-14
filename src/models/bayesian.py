@@ -19,7 +19,6 @@ class Bayesian(BaseRegressor):
         Build the network
         """
         net = self.params.get("network", "Mlp")
-        self.channels = self.params.get("channels", None)
         self.bayesian_layers = []
         try:
             net = getattr(networks, net)(self.params).to(self.device)
@@ -29,6 +28,8 @@ class Bayesian(BaseRegressor):
         for _, module in net.named_modules():
             if isinstance(module, VBLinear):
                 self.bayesian_layers.append(module)
+
+        print(self.bayesian_layers)
         return net
 
     def train_one_epoch(self):
@@ -46,7 +47,6 @@ class Bayesian(BaseRegressor):
             # calculate batch loss
             loss, d_results = self.batch_loss(x)
 
-        
             if np.isfinite(loss.item()):
                 loss.backward()
                 self.optimizer.step()
@@ -63,9 +63,7 @@ class Bayesian(BaseRegressor):
                 for key, val in d_results.items():
                     self.logger.add_scalar(key, val, 
                                         batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
-            
-        self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
-        
+
         self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
         self.train_losses = np.concatenate([self.train_losses, train_losses], axis=0)
         if self.log:
@@ -78,7 +76,6 @@ class Bayesian(BaseRegressor):
     def validate_one_epoch(self):
 
         val_losses = np.array([])
-  
         # iterate batch wise over input
         for batch_id, x in enumerate(self.val_loader):
 
@@ -90,28 +87,6 @@ class Bayesian(BaseRegressor):
         self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
         if self.log:
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
-
-    @torch.inference_mode()
-    def predict(self, ):
-    #TODO: Only the test dataset or everything?
-        amps_pred = np.array([])
-        amps_true = np.array([])
-        for batch_id, x in enumerate(self.test_loader):
-            
-            batch_amps_pred, batch_amps_true = self.pred_batch(x)
-            
-            amps_pred = np.append(amps_pred, batch_amps_pred)
-            amps_true = np.append(amps_true, batch_amps_true)
-
-        # amps_pred, amps_true, amps_mean, amps_sigma2 = self.predict_werrors()
-    
-
-        dummy_features = np.empty(1)
-        for fn in self.transforms[::-1]:
-            dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
-            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-
-        return amps_pred, amps_true
         
     def batch_loss(self, x):
         """
@@ -120,19 +95,15 @@ class Bayesian(BaseRegressor):
         features, truth = self.get_inputs(x)
 
         pred = self.net(features)
-        
         mu, logsigma2 = pred[:,0], pred[:,1]
-
         logsigma2 = logsigma2.clamp(-20, 11)
-
-        reco = (mu-truth)**2
+        reco = (mu[:,None]-truth)**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         kl_loss = self.get_kl()
-        loss = (amp_loss).mean() + kl_loss/self.n_traindata
+        loss = torch.mean(amp_loss) + kl_loss/self.n_traindata
 
         d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
-                    'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
-        
+                    'logl': amp_loss.mean().item()}
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
@@ -142,12 +113,13 @@ class Bayesian(BaseRegressor):
 
     @torch.inference_mode()
     def pred_batch(self, x): # features in network, amps: target/truth
-        
         features, amps = self.get_inputs(x)
-        
+
+        self.enable_map()
         pred = self.net(features)
-        
-        return pred.cpu().numpy(), amps.cpu().numpy()
+        mu, logsigma2 = pred[:,0], pred[:,1]  
+
+        return mu.cpu().numpy(), amps.cpu().numpy()
 
     def set_bayesian_std_grad(self, requires_grad):
         for layer in self.bayesian_layers:
@@ -177,62 +149,77 @@ class Bayesian(BaseRegressor):
 
     @torch.inference_mode()
     def predict_werrors(self, ):
-        all_amps_pred, all_amps_true, all_amps_mean, all_amps_std = [], [], [], []
+        all_amps_true, all_amps_mean, all_amps_sigstoch = [], [], []
         N_samp = self.params.get("n_sample", 1)
-
         for _ in range(N_samp):  # Loop over samples
-            amps_pred, amps_true, amps_mean, amps_std = [], [], [], []
-            for batch_id, x in enumerate(self.test_loader):
-                batch_amps_pred, batch_amps_true, batch_mean, batch_std = self.batch_statistics(x)  # Run the batch statistics
+            self.reset_random() # straightforward way to get a different random sample from the bnn
+            mean_amps, sigstoch_amps, true_amps = self.batch_statistics()
 
-                # append values from each batch, use list functions for correct shape
-                amps_pred.extend(batch_amps_pred)
-                amps_true.extend(batch_amps_true)
-                amps_mean.extend(batch_mean)
-                amps_std.extend(batch_std)
+            all_amps_mean.append(mean_amps)
+            all_amps_sigstoch.append(sigstoch_amps)
+            all_amps_true.append(true_amps)
 
-            # Convert lists to numpy arrays for transformation
-            # Append the results of this sample to the main lists
-            all_amps_pred.append(np.array(amps_pred))
-            all_amps_true.append(np.array(amps_true))
-            all_amps_mean.append(np.array(amps_mean))
-            all_amps_std.append(np.array(amps_std))
-        
-            # Apply transformations in reverse order
-            # Should we apply the transformation to mean and std as well?
-            dummy_features = np.empty(1)
-            for fn in self.transforms[::-1]:
-                dummy_features, amps_pred = fn(dummy_features, all_amps_pred, rev=True)
-                dummy_features, amps_true = fn(dummy_features, all_amps_true, rev=True)
+        all_amps_mean = torch.tensor(np.stack(all_amps_mean, axis=1))
+        all_amps_sigstoch = torch.tensor(np.stack(all_amps_sigstoch, axis=1))
+        all_amps_true = torch.tensor(np.stack(all_amps_true, axis=1))
+
+        print(all_amps_mean)
+        print(all_amps_sigstoch)
+        print(all_amps_true.shape)
 
 
-        # here append to final vector of length # training points, N_samp and return
-        prediction_amps = torch.tensor(np.stack(all_amps_pred, axis=1))
-        true_amps = torch.tensor(np.stack(all_amps_true, axis=1))
-        mean_amps = torch.tensor(np.stack(all_amps_mean, axis=1)) 
-        sigma2_amps = torch.tensor(np.stack(all_amps_std, axis=1))
+        return all_amps_mean, all_amps_sigstoch, all_amps_true
 
-        # is it better / faster to rewrite it in a way to extract mean and std from the stacked pred in the end?
-        return prediction_amps, true_amps, mean_amps, sigma2_amps
-
-    def batch_statistics(self, x):
+    def batch_statistics(self, ):
         """
         Calculating mean and standard deviation per batch
         """
         #TODO 
-        # loop is in another function, only get mean and std
-        self.reset_random() # straightforward way to get a different random sample from the bnn
-
-        # get mean and std from prediction
-        pred_batch, amp_batch = self.pred_batch(x)
-
-        mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+        # only loop for data set, loop over samples in another function
+        mean = np.array([])
+        amps_true = np.array([])
+        sigma_stoch = np.array([])
+        sigma_pred = np.array([])
+        sigma_tot = np.array([])
+        for batch_id, x in enumerate(self.test_loader):
+            # calculate prediction similar to pred_batch function
+            features, amp_batch = self.get_inputs(x)
         
-        logsigma2 = logsigma2.clip(-20, 11)
+            self.enable_map()
+            pred_batch = self.net(features)
 
-        # calculate sigma_stoch, sigma_pred and sigma_tot
-        sigma2 = np.exp(logsigma2)
-        sigma_pred = np.sqrt(np.var(mu))
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma2)
+            # get mean and std from prediction
+            mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
 
-        return pred_batch, amp_batch, mu, logsigma2
+            logsigma2 = logsigma2.clip(-20, 11)
+
+            # calculate sigma_stoch, sigma_pred and sigma_tot
+            sigma2 = torch.exp(logsigma2)
+            predsigma = torch.sqrt(torch.var(mu))
+            totsigma = torch.sqrt(predsigma**2 + sigma2)
+
+            # amps_pred = np.append(amps_pred, pred_batch)
+            amps_true = np.append(amps_true, amp_batch)
+            mean = np.append(mean, mu)
+            sigma_stoch = np.append(sigma_stoch, sigma2)
+            sigma_pred = np.append(sigma_pred, predsigma)
+            sigma_tot = np.append(sigma_tot, totsigma)
+        
+
+        # transform mu and std?
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            dummy_features, mean = fn(dummy_features, mean, rev=True)
+            dummy_features, sigma_stoch = fn(dummy_features, sigma_stoch, rev=True)
+            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+        return mean, sigma_stoch, amps_true
+        
+
+        
+        
+        
+
+
+        
+    

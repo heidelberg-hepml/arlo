@@ -45,9 +45,6 @@ class BaseRegressor(nn.Module):
     def define_model(self, ):
         pass
 
-    def pred_batch(self, ):
-        pass
-
     def prepare_training(self, ):
         self.train_loader, self.test_loader, self.val_loader = get_loaders(
                 self.params.get('file_path'),
@@ -142,7 +139,6 @@ class BaseRegressor(nn.Module):
 
         t_0 = time.time()
         for epoch in range(n_epochs):
-
             self.epoch = epoch
             self.net.train()
             self.train_one_epoch()
@@ -165,7 +161,10 @@ class BaseRegressor(nn.Module):
         # implement plotting
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
-            preds, amps = self.predict()
+            preds, std, amps = self.predict_werrors()
+            # preds, amps = self.predict()
+            print(preds.shape)
+            print(amps.shape)
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds)
             np.save(self.doc.basedir+'/true_amps.npy', amps)
@@ -181,25 +180,23 @@ class BaseRegressor(nn.Module):
     
     @torch.inference_mode()
     def predict(self, ):
-        pass
     #TODO: Only the test dataset or everything?
-        # amps_pred = np.array([])
-        # amps_true = np.array([])
-        # for batch_id, x in enumerate(self.test_loader):
-        #     batch_amps_pred, batch_amps_true = self.pred_batch(x)
-        #     print("pred batch base")
-        #     # here all are mainly the same!
-        #     # print("test: ", batch_amps_pred.shape)
+        amps_pred = np.array([])
+        amps_true = np.array([])
+        for batch_id, x in enumerate(self.test_loader):
+            batch_amps_pred, batch_amps_true = self.pred_batch(x)
 
-        #     amps_pred = np.append(amps_pred, batch_amps_pred)
-        #     amps_true = np.append(amps_true, batch_amps_true)
-        #     # print("pred batch bayesian")
+            amps_pred = np.append(amps_pred, batch_amps_pred)
+            amps_true = np.append(amps_true, batch_amps_true)
 
-        # dummy_features = np.empty(1)
-        # for fn in self.transforms[::-1]:
-        #     dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
-        #     dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-        # return amps_pred, amps_true
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
+            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+        return amps_pred, amps_true
+    
+    def pred_batch(self, ):
+        pass
 
     @torch.inference_mode()
     def predict_werrors(self, ):
