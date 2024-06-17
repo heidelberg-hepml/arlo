@@ -149,26 +149,35 @@ class Bayesian(BaseRegressor):
 
     @torch.inference_mode()
     def predict_werrors(self, ):
-        all_amps_true, all_amps_mean, all_amps_sigstoch = [], [], []
+        all_amps_true, all_amps_mean, all_amps_sigstoch, all_amps_sigpred, all_amps_sigtot = [], [], [], [], []
         N_samp = self.params.get("n_sample", 1)
         for _ in range(N_samp):  # Loop over samples
             self.reset_random() # straightforward way to get a different random sample from the bnn
-            mean_amps, sigstoch_amps, true_amps = self.batch_statistics()
+            mean_amps, sigstoch_amps, sigpred_amps, sigtot_amps, true_amps = self.batch_statistics()
 
             all_amps_mean.append(mean_amps)
             all_amps_sigstoch.append(sigstoch_amps)
+            all_amps_sigpred.append(sigpred_amps)
+            all_amps_sigtot.append(sigtot_amps)
             all_amps_true.append(true_amps)
 
-        all_amps_mean = torch.tensor(np.stack(all_amps_mean, axis=1))
-        all_amps_sigstoch = torch.tensor(np.stack(all_amps_sigstoch, axis=1))
-        all_amps_true = torch.tensor(np.stack(all_amps_true, axis=1))
+        all_amps_mean = np.stack(all_amps_mean, axis=1)
+        all_amps_sigstoch = np.stack(all_amps_sigstoch, axis=1)
+        all_amps_sigpred = np.stack(all_amps_sigpred, axis=1)
+        all_amps_sigtot = np.stack(all_amps_sigtot, axis=1)
+        all_amps_true = np.stack(all_amps_true, axis=1)
 
-        print(all_amps_mean)
-        print(all_amps_sigstoch)
-        print(all_amps_true.shape)
+        preds = np.mean(all_amps_mean, axis=1)
+        true = np.mean(all_amps_true, axis=1)
+        sigma_stoch = np.mean(all_amps_sigstoch, axis=1)
+        sigma_pred = np.mean(all_amps_sigpred, axis=1)
+        sigma_tot = np.mean(all_amps_sigtot, axis=1)
 
+        # print(np.median(sigma_stoch))
+        # print(np.median(sigma_pred))
+        # print(np.median(sigma_tot))
 
-        return all_amps_mean, all_amps_sigstoch, all_amps_true
+        return preds, sigma_stoch, true
 
     def batch_statistics(self, ):
         """
@@ -211,9 +220,11 @@ class Bayesian(BaseRegressor):
         for fn in self.transforms[::-1]:
             dummy_features, mean = fn(dummy_features, mean, rev=True)
             dummy_features, sigma_stoch = fn(dummy_features, sigma_stoch, rev=True)
+            dummy_features, sigma_pred = fn(dummy_features, sigma_pred, rev=True)
+            dummy_features, sigma_tot = fn(dummy_features, sigma_tot, rev=True)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
-        return mean, sigma_stoch, amps_true
+        return mean, sigma_stoch, sigma_pred, sigma_tot, amps_true
         
 
         

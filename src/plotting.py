@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import torch
 
 class Plots:
     def __init__(self, preds, truth, doc, params):
@@ -12,8 +13,9 @@ class Plots:
         fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
 
         bins=np.logspace(-9, -3, 21)
-        axs.hist(self.true_amps, histtype='step', bins=bins, color='r', label='true' )
-        axs.hist(self.pred_amps, histtype='step', bins=bins, label='pred' )
+
+        axs.hist(preds, histtype='step', bins=bins, color='r', label='true' )
+        axs.hist(truth, histtype='step', bins=bins, label='pred' )
 
         axs.set_yscale( 'log' )
         axs.set_xscale( 'log' )

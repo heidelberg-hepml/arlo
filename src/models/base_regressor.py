@@ -161,10 +161,9 @@ class BaseRegressor(nn.Module):
         # implement plotting
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
+            # TODO switch between pred types using a param?
             preds, std, amps = self.predict_werrors()
             # preds, amps = self.predict()
-            print(preds.shape)
-            print(amps.shape)
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds)
             np.save(self.doc.basedir+'/true_amps.npy', amps)
