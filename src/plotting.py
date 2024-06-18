@@ -14,8 +14,8 @@ class Plots:
 
         bins=np.logspace(-9, -3, 21)
 
-        axs.hist(preds, histtype='step', bins=bins, color='r', label='true' )
-        axs.hist(truth, histtype='step', bins=bins, label='pred' )
+        axs.hist(preds, histtype='step', bins=bins, label='pred' )
+        axs.hist(truth, histtype='step', bins=bins, label='true' )
 
         axs.set_yscale( 'log' )
         axs.set_xscale( 'log' )
