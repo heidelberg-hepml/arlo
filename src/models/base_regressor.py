@@ -162,13 +162,13 @@ class BaseRegressor(nn.Module):
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
             # TODO switch between pred types using a param?
-            preds, std, amps = self.predict_werrors()
+            preds, sig_stoch, sig_pred, amps = self.predict_werrors()
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds)
             np.save(self.doc.basedir+'/true_amps.npy', amps)
 
-            self.plot_all(preds=preds, truth=amps) #TODO: only looking at test dl
+            self.plot_all(preds=preds, sigma_stoch=sig_stoch, sigma_pred=sig_pred, truth=amps) #TODO: only looking at test dl
 
     def train_one_epoch(self):
         pass
@@ -201,9 +201,9 @@ class BaseRegressor(nn.Module):
     def predict_werrors(self, ):
         pass
 
-    def plot_all(self, preds, truth):
-        plots = Plots(preds, truth, self.doc, self.params)
-        plots.plot_amplitudes(preds, truth)
+    def plot_all(self, preds, sigma_stoch, sigma_pred, truth):
+        plots = Plots(preds,sigma_stoch, sigma_pred, truth, self.doc, self.params)
+        plots.plot_amplitudes(preds, sigma_stoch, sigma_pred, truth)
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""

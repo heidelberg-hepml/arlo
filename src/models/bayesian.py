@@ -38,7 +38,7 @@ class Bayesian(BaseRegressor):
         #kl_term = np.array([])
         #reco = np.array([])
         
-        self.enable_map()
+        # self.enable_map()
         # iterate batch wise over input
         for batch_id, x in enumerate(self.train_loader):
 
@@ -71,6 +71,7 @@ class Bayesian(BaseRegressor):
             if self.use_scheduler:
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
+                
 
     @torch.inference_mode()
     def validate_one_epoch(self):
@@ -169,13 +170,13 @@ class Bayesian(BaseRegressor):
         sigma_stoch = np.sqrt(np.mean(all_amps_sigmas2, axis=1))
         sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
         true = np.mean(all_amps_true, axis=1)
+    
+        print('median sig stoch: ', np.median(sigma_stoch))
+        print('median sig pred: ', np.median(sigma_pred))
+        print('median sig tot: ', np.median(sigma_tot))
+        print('median preds: ', np.median(preds))
 
-        # print('median sig stoch: ', np.median(sigma_stoch))
-        # print('median sig pred: ', np.median(sigma_pred))
-        # print('median sig tot: ', np.median(sigma_tot))
-        # print('median preds: ', np.median(preds))
-
-        return preds, sigma_stoch, true
+        return preds, sigma_stoch, sigma_pred, true
 
     def batch_statistics(self, ):
         """

@@ -21,7 +21,7 @@ def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu
                               split='valid', device=device)
 
     train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
-    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=shuffle)
+    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
     val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=shuffle)
     
     print("Train dataloader of shape: ", train_dataset.features.shape) 
