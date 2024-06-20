@@ -38,7 +38,7 @@ class Bayesian(BaseRegressor):
         #kl_term = np.array([])
         #reco = np.array([])
         
-        # self.enable_map()
+        self.enable_map()
         # iterate batch wise over input
         for batch_id, x in enumerate(self.train_loader):
 
@@ -175,6 +175,8 @@ class Bayesian(BaseRegressor):
         print('median sig pred: ', np.median(sigma_pred))
         print('median sig tot: ', np.median(sigma_tot))
         print('median preds: ', np.median(preds))
+        print('mean sigmas2: ', np.mean(all_amps_sigmas2))
+        print('shaoe sigmas2: ', all_amps_sigmas2.shape)
 
         return preds, sigma_stoch, sigma_pred, true
 
@@ -192,7 +194,7 @@ class Bayesian(BaseRegressor):
             # calculate prediction similar to pred_batch function
             features, amp_batch = self.get_inputs(x)
         
-            self.enable_map()
+            # self.enable_map()
             pred_batch = self.net(features)
 
             # get mean and std from prediction

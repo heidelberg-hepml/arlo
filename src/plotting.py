@@ -20,14 +20,6 @@ class Plots:
             t_model = (preds - truth)/(sig_stoch + 1e-10)
             t_pred = (preds - truth)/(sig_pred + 1e-10)
 
-            print(t_model.size)
-            print(np.min(t_model))
-            print(np.max(t_model))
-            print(sig_pred)
-            print(t_pred.size)
-            print(np.min(t_pred))
-            print(np.max(t_pred))
-            
             bin_means, bin_edges, binnumber = stats.binned_statistic(preds, truth, statistic='mean', bins=bins)
 
             axs.hist(preds, histtype='step', bins=bins, label='pred' )
@@ -45,7 +37,7 @@ class Plots:
             plt.close()
 
             fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
-            axs.hist(delta_test, histtype='step', bins=20, range=(-1.0, 2.1))
+            axs.hist(delta_test, histtype='step', bins=20, range=(-0.5, 0.5))
             axs.set_yscale( 'log' )
             axs.set_xlabel( "$\Delta^{(test)}$" )
             axs.set_ylabel( "number of events" )
@@ -55,12 +47,11 @@ class Plots:
 
 
             fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
-            axs.hist(t_model, histtype='step', bins=20, range=(-0.5, 0.1), label='$t_{model}$')
-            # axs.hist(t_pred, histtype='step', bins=bins, label='$t_{pred}$')
+            axs.hist(t_model, histtype='step', bins=20, range=(-0.1, 0.1))
 
             axs.set_yscale( 'log' )
 
-            axs.set_xlabel( "$t_x$" )
+            axs.set_xlabel( "$t_{model}$" )
             axs.set_ylabel( "number of events" )
 
             axs.legend()
@@ -69,4 +60,16 @@ class Plots:
             pdf.savefig(fig)
             plt.close()
 
-            
+            fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
+            axs.hist(t_pred, histtype='step', bins=20, range=(-25.,25.))
+
+            axs.set_yscale( 'log' )
+
+            axs.set_xlabel( "$t_{pred}$" )
+            axs.set_ylabel( "number of events" )
+
+            axs.legend()
+
+            fig.tight_layout()
+            pdf.savefig(fig)
+            plt.close() 
