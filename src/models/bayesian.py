@@ -152,6 +152,7 @@ class Bayesian(BaseRegressor):
     def predict_werrors(self, ):
         all_amps_true, all_amps_mean, all_amps_sigmas2, all_amps_sigpred, all_amps_sigtot = [], [], [], [], []
         N_samp = self.params.get("n_sample", 1)
+        print(N_samp)
         for _ in range(N_samp):  # Loop over samples
             self.reset_random() # straightforward way to get a different random sample from the bnn
             mean_amps, sigmas2_amps, true_amps = self.batch_statistics()
@@ -175,8 +176,6 @@ class Bayesian(BaseRegressor):
         print('median sig pred: ', np.median(sigma_pred))
         print('median sig tot: ', np.median(sigma_tot))
         print('median preds: ', np.median(preds))
-        print('mean sigmas2: ', np.mean(all_amps_sigmas2))
-        print('shaoe sigmas2: ', all_amps_sigmas2.shape)
 
         return preds, sigma_stoch, sigma_pred, true
 
@@ -210,14 +209,16 @@ class Bayesian(BaseRegressor):
             sigmas2_list = np.append(sigmas2_list, sigmas2)
         
 
-        # transform mu and std?
+        # transform std
         dummy_features = np.empty(1)
+        mean_post = mean.copy()
         for fn in self.transforms[::-1]:
-            dummy_features, mean = fn(dummy_features, mean, rev=True)
-            dummy_features, sigmas2_list = fn(dummy_features, sigmas2_list, rev=True)
+            dummy_features, mean_post = fn(dummy_features, mean_post, rev=True)
+            # change postprocessing of sigmas2 and the exp after postprocessing the mean and true
+            dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, is_sigma=True, sigmas2=sigmas2_list)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
-        return mean, sigmas2_list, amps_true
+        return mean_post, sigmas2_list, amps_true
     
 
 

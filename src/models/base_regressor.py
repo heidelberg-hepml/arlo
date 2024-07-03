@@ -176,7 +176,7 @@ class BaseRegressor(nn.Module):
     @torch.inference_mode()
     def validate_one_epoch(self):
         pass
-    
+ 
     @torch.inference_mode()
     def predict(self, ):
     #TODO: Only the test dataset or everything?
