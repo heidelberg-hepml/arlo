@@ -204,21 +204,21 @@ class Bayesian(BaseRegressor):
             sigmas2 = torch.exp(logsigma2)
  
             # amps_pred = np.append(amps_pred, pred_batch)
-            amps_true = np.append(amps_true, amp_batch)
-            mean = np.append(mean, mu)
-            sigmas2_list = np.append(sigmas2_list, sigmas2)
+            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+            mean = np.append(mean, mu.detach().cpu().numpy())
+            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
         
 
         # transform std
         dummy_features = np.empty(1)
-        mean_post = mean.copy()
         for fn in self.transforms[::-1]:
-            dummy_features, mean_post = fn(dummy_features, mean_post, rev=True)
-            # change postprocessing of sigmas2 and the exp after postprocessing the mean and true
+            #this gives access to original means before postprocessing
             dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, is_sigma=True, sigmas2=sigmas2_list)
+
+            dummy_features, mean = fn(dummy_features, mean, rev=True)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
-        return mean_post, sigmas2_list, amps_true
+        return mean, sigmas2_list, amps_true
     
 
 
