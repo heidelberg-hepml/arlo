@@ -71,8 +71,7 @@ class Bayesian(BaseRegressor):
             if self.use_scheduler:
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
-                
-
+    
     @torch.inference_mode()
     def validate_one_epoch(self):
 
@@ -149,37 +148,25 @@ class Bayesian(BaseRegressor):
             layer.reset_random()
 
     @torch.inference_mode()
-    def predict_werrors(self, ):
-        all_amps_true, all_amps_mean, all_amps_sigmas2, all_amps_sigpred, all_amps_sigtot = [], [], [], [], []
+    def predict_werrors(self, data_loader, ):
+        all_amps_true, all_amps_mean, all_amps_sigmas2 = [], [], []
         N_samp = self.params.get("n_sample", 1)
         print(N_samp)
         for _ in range(N_samp):  # Loop over samples
             self.reset_random() # straightforward way to get a different random sample from the bnn
-            mean_amps, sigmas2_amps, true_amps = self.batch_statistics()
+            mean_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
 
             all_amps_mean.append(mean_amps)
             all_amps_sigmas2.append(sigmas2_amps)
             all_amps_true.append(true_amps)
 
-        all_amps_mean = np.stack(all_amps_mean, axis=1)
-        all_amps_sigmas2 = np.stack(all_amps_sigmas2, axis=1)
-        all_amps_true = np.stack(all_amps_true, axis=1)
+        preds = np.stack(all_amps_mean, axis=1)
+        sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
+        true = np.stack(all_amps_true, axis=1)
 
-        # TODO: mean is not properly working, cuts off the tails of the distributions
-        preds = np.mean(all_amps_mean, axis=1)
-        sigma_pred = np.std(all_amps_mean, axis=1)
-        sigma_stoch = np.sqrt(np.mean(all_amps_sigmas2, axis=1))
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
-        true = np.mean(all_amps_true, axis=1)
-    
-        print('median sig stoch: ', np.median(sigma_stoch))
-        print('median sig pred: ', np.median(sigma_pred))
-        print('median sig tot: ', np.median(sigma_tot))
-        print('median preds: ', np.median(preds))
+        return preds, sigmas2_list, true
 
-        return preds, sigma_stoch, sigma_pred, true
-
-    def batch_statistics(self, ):
+    def batch_statistics(self, data_loader, ):
         """
         Calculating mean and standard deviation per batch
         """
@@ -189,7 +176,7 @@ class Bayesian(BaseRegressor):
         amps_true = np.array([])
         sigmas2_list = np.array([])
 
-        for batch_id, x in enumerate(self.test_loader):
+        for batch_id, x in enumerate(data_loader):
             # calculate prediction similar to pred_batch function
             features, amp_batch = self.get_inputs(x)
         
@@ -219,6 +206,19 @@ class Bayesian(BaseRegressor):
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
         return mean, sigmas2_list, amps_true
+    
+    def statistics(self, preds_list, sigma2s_list, true_list, ):
+        # TODO: mean is not properly working, cuts off the tails of the distributions
+        preds = np.mean(preds_list, axis=1)
+        sigma_pred = np.std(preds_list, axis=1)
+        sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))
+        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
+        true = np.mean(true_list, axis=1)
+    
+        print('median sig stoch: ', np.median(sigma_stoch))
+        print('median sig pred: ', np.median(sigma_pred))
+        print('median sig tot: ', np.median(sigma_tot))
+        print('median preds: ', np.median(preds))
     
 
 

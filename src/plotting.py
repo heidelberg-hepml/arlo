@@ -4,26 +4,60 @@ from scipy import stats
 from matplotlib.backends.backend_pdf import PdfPages
 
 class Plots:
-    def __init__(self, preds, sigma_stoch, sigma_pred, truth, doc, params):
+    def __init__(self, preds, sigma_test, truth, 
+                 preds_train, sigma_train, truth_train, doc, params):
         self.true_amps = truth
         self.pred_amps = preds
         self.doc = doc
         self.params = params
 
-    def plot_amplitudes(self, preds, sig_stoch, sig_pred, truth, ):
+    def plot_amplitudes(self, preds, sig_test, truth,
+                        preds_training, sig_training, truth_training, ):
+        
+        preds_test = np.mean(preds, axis=1)
+        sigma_pred = np.std(preds, axis=1)
+        sigma_stoch = np.sqrt(np.mean(sig_test, axis=1))
+        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
+        true_test = np.mean(truth, axis=1)
+
+        preds_train = np.mean(preds_training, axis=1)
+        sigma_pred_train = np.std(preds_training, axis=1)
+        sigma_stoch_train = np.sqrt(np.mean(sig_training, axis=1))
+        sigma_tot_train = np.sqrt(sigma_pred_train**2 + sigma_stoch_train**2)
+        true_train = np.mean(truth_training, axis=1)
+        
         with PdfPages(self.doc.basedir+'/hist_test_amps.pdf') as pdf:
             fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
 
             bins=np.logspace(-9, -3, 21)
+            # values = np.array([])
+            values =[]
+            print(preds.shape[1])
 
-            delta_test = (truth/preds) - 1
-            t_model = (preds - truth)/(sig_stoch + 1e-10)
-            t_pred = (preds - truth)/(sig_pred + 1e-10)
+            for i in range(preds.shape[1]):
+                hist, bin_edges = np.histogram(preds[:, i], bins=bins)
+                # print(hist)
+                values.append(hist)
+                # values = np.stack(values, axis=0)
+                # values[:, i] = hist
+            values = np.stack(values, axis=1)
+            mean_hist = np.mean(values, axis=1)
+            std_hist = np.std(values, axis=1)
+            
+            print(mean_hist)
+            print(std_hist)
 
-            bin_means, bin_edges, binnumber = stats.binned_statistic(preds, truth, statistic='mean', bins=bins)
+            delta_test = (true_test/preds_test) - 1
+            delta_train = (true_train/preds_train) - 1
+            t_model = (preds_test - true_test)/(sigma_stoch + 1e-10)
+            t_pred = (preds_test - true_test)/(sigma_pred + 1e-10)
+        
 
-            axs.hist(preds, histtype='step', bins=bins, label='pred' )
-            axs.hist(truth, histtype='step', bins=bins, label='true' )
+            axs.hist(preds_test, histtype='step', bins=bins, label='pred' )
+            axs.hist(truth, histtype='step', bins=bins, label='true', color='C3')
+            axs.step(bin_edges[:-1], mean_hist, where='post', label="mean", color='C1')
+            axs.fill_between(bin_edges[:-1], mean_hist+std_hist, mean_hist-std_hist, step="post", alpha=.3, color='C1')
+
 
             axs.set_yscale( 'log' )
             axs.set_xscale( 'log' )
@@ -37,10 +71,12 @@ class Plots:
             plt.close()
 
             fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
-            axs.hist(delta_test, histtype='step', bins=20, range=(-0.5, 0.5))
+            axs.hist(delta_test, histtype='step', bins=20, range=(-0.5, 0.5), label='test')
+            axs.hist(delta_train, histtype='step', bins=20, range=(-0.5, 0.5), label='train')
             axs.set_yscale( 'log' )
             axs.set_xlabel( "$\Delta^{(test)}$" )
             axs.set_ylabel( "number of events" )
+            axs.legend()
             fig.tight_layout()
             pdf.savefig(fig)
             plt.close()

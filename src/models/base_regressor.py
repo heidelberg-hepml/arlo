@@ -41,6 +41,8 @@ class BaseRegressor(nn.Module):
         param_count = sum(p.numel() for p in self.net.parameters() if p.requires_grad)
         print(f'init model: Model has {param_count} parameters')
         self.params['parameter_count'] = param_count
+        N_samp = self.params.get("n_sample", 1)
+        N_samp_train = self.params.get("n_sample_train", 1)
 
     def define_model(self, ):
         pass
@@ -149,6 +151,10 @@ class BaseRegressor(nn.Module):
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
                 print(f'Training time estimate: {est/60:.2f} min = {est/60**2:.2f} h')
+            if epoch == n_epochs-1:
+                preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_loader)
+                print('preds_train: ', preds_train.shape)
+                self.statistics(preds_train, sigma2s_train, amps_train)
             sys.stdout.flush()
         t_1 = time.time()
         traintime = t_1 - t_0
@@ -162,13 +168,16 @@ class BaseRegressor(nn.Module):
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
             # TODO switch between pred types using a param?
-            preds, sig_stoch, sig_pred, amps = self.predict_werrors()
+            preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
+            print('preds_test: ', preds_test.shape)
+            self.statistics(preds_test, sigma2s_test, amps_test)
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
-            np.save(self.doc.basedir+'/pred_amps.npy', preds)
-            np.save(self.doc.basedir+'/true_amps.npy', amps)
+            np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
+            np.save(self.doc.basedir+'/true_amps.npy', amps_test)
 
-            self.plot_all(preds=preds, sigma_stoch=sig_stoch, sigma_pred=sig_pred, truth=amps) #TODO: only looking at test dl
+            self.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
+                          preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
 
     def train_one_epoch(self):
         pass
@@ -201,9 +210,12 @@ class BaseRegressor(nn.Module):
     def predict_werrors(self, ):
         pass
 
-    def plot_all(self, preds, sigma_stoch, sigma_pred, truth):
-        plots = Plots(preds,sigma_stoch, sigma_pred, truth, self.doc, self.params)
-        plots.plot_amplitudes(preds, sigma_stoch, sigma_pred, truth)
+    def plot_all(self, preds, sigma_test, truth, 
+                 preds_train, sigma_train, truth_train):
+        plots = Plots(preds, sigma_test, truth, preds_train, 
+                      sigma_train, truth_train, self.doc, self.params)
+        plots.plot_amplitudes(preds, sigma_test, truth, preds_train, 
+                             sigma_train, truth_train)
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""
