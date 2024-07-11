@@ -90,14 +90,16 @@ class RepulsiveEnsemble(BaseRegressor):
         pred = self.net(features)
         mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
-        amp_loss = 0.5*((mu-truth.squeeze())**2/logsigma2.squeeze().exp() + logsigma2.squeeze())
+        reco = (mu - truth.squeeze())**2
+        amp_loss = 0.5*(reco/logsigma2.squeeze().exp() + logsigma2.squeeze())
         # repulsive term
         k = self.kernel(amp_loss, amp_loss.detach())
 
         amp_mean, amp_std = amp_loss.mean(dim=1), amp_loss.std(dim=1)
         loss = torch.sum(amp_mean + self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1), dim=0)
 
-        d_result = {} #TODO: add evaluation for ensemble
+        d_result = {'reco': reco.mean().item(), 'rep_logsigma2': logsigma2.mean().item(),
+                    'logl': amp_loss.mean().item()} #TODO: add evaluation for ensemble
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
