@@ -148,8 +148,8 @@ class Bayesian(BaseRegressor):
             layer.reset_random()
 
     @torch.inference_mode()
-    def predict_werrors(self, data_loader, ):
-        all_amps_true, all_amps_mean, all_amps_sigmas2 = [], [], []
+    def predict_werrors(self, data_loader):
+        all_amps_mean, all_amps_sigmas2 = [], [], []
         N_samp = self.params.get("n_sample", 1)
         print(N_samp)
         for _ in range(N_samp):  # Loop over samples
@@ -158,13 +158,11 @@ class Bayesian(BaseRegressor):
 
             all_amps_mean.append(mean_amps)
             all_amps_sigmas2.append(sigmas2_amps)
-            all_amps_true.append(true_amps)
 
         preds = np.stack(all_amps_mean, axis=1)
         sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
-        true = np.stack(all_amps_true, axis=1)
 
-        return preds, sigmas2_list, true
+        return preds, sigmas2_list, true_amps
 
     def batch_statistics(self, data_loader, ):
         """
@@ -206,26 +204,4 @@ class Bayesian(BaseRegressor):
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
         return mean, sigmas2_list, amps_true
-    
-    def statistics(self, preds_list, sigma2s_list, true_list, ):
-        # TODO: mean is not properly working, cuts off the tails of the distributions
-        preds = np.mean(preds_list, axis=1)
-        sigma_pred = np.std(preds_list, axis=1)
-        sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
-        true = np.mean(true_list, axis=1)
-    
-        print('median sig stoch: ', np.median(sigma_stoch))
-        print('median sig pred: ', np.median(sigma_pred))
-        print('median sig tot: ', np.median(sigma_tot))
-        print('median preds: ', np.median(preds))
-    
-
-
-        
-        
-        
-
-
-        
     

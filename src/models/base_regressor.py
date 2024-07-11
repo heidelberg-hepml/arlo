@@ -154,7 +154,7 @@ class BaseRegressor(nn.Module):
             if epoch == n_epochs-1:
                 preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_loader)
                 print('preds_train: ', preds_train.shape)
-                self.statistics(preds_train, sigma2s_train, amps_train)
+                self.statistics(preds_train, sigma2s_train)
             sys.stdout.flush()
         t_1 = time.time()
         traintime = t_1 - t_0
@@ -170,7 +170,7 @@ class BaseRegressor(nn.Module):
             # TODO switch between pred types using a param?
             preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
             print('preds_test: ', preds_test.shape)
-            self.statistics(preds_test, sigma2s_test, amps_test)
+            self.statistics(preds_test, sigma2s_test)
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
@@ -185,6 +185,18 @@ class BaseRegressor(nn.Module):
     @torch.inference_mode()
     def validate_one_epoch(self):
         pass
+     
+    def statistics(self, preds_list, sigma2s_list,):
+        # TODO: mean is not properly working, cuts off the tails of the distributions
+        preds = np.mean(preds_list, axis=1)
+        sigma_pred = np.std(preds_list, axis=1)
+        sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))
+        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
+    
+        print('median sig stoch: ', np.median(sigma_stoch))
+        print('median sig pred: ', np.median(sigma_pred))
+        print('median sig tot: ', np.median(sigma_tot))
+        print('median preds: ', np.median(preds))
  
     @torch.inference_mode()
     def predict(self, ):

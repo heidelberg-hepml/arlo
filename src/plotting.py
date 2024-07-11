@@ -11,27 +11,24 @@ class Plots:
         self.doc = doc
         self.params = params
 
-    def plot_amplitudes(self, preds, sig_test, truth,
-                        preds_training, sig_training, truth_training, ):
+    def plot_amplitudes(self, preds, sig_test, true_test,
+                        preds_training, sig_training, true_train, ):
         
         preds_test = np.mean(preds, axis=1)
         sigma_pred = np.std(preds, axis=1)
         sigma_stoch = np.sqrt(np.mean(sig_test, axis=1))
         sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
-        true_test = np.mean(truth, axis=1)
-        print(true_test.shape)
+        #true_test = np.mean(truth, axis=1)
 
         preds_train = np.mean(preds_training, axis=1)
         sigma_pred_train = np.std(preds_training, axis=1)
         sigma_stoch_train = np.sqrt(np.mean(sig_training, axis=1))
         sigma_tot_train = np.sqrt(sigma_pred_train**2 + sigma_stoch_train**2)
-        true_train = np.mean(truth_training, axis=1)
+        #true_train = np.mean(truth_training, axis=1)
 
         bins=np.logspace(-9, -3, 21)
         # values = np.array([])
         values, true_test_bin =[], []
-
-        print(preds.shape[1])
 
         for i in range(preds.shape[1]):
             hist, bin_edges = np.histogram(preds[:, i], bins=bins)
