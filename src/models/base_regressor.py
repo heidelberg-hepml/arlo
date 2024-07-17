@@ -155,6 +155,9 @@ class BaseRegressor(nn.Module):
                 preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_loader)
                 print('preds_train: ', preds_train.shape)
                 self.statistics(preds_train, sigma2s_train)
+                np.save(self.doc.basedir+'/pred_train.npy', preds_train)
+                np.save(self.doc.basedir+'/amps_train.npy', amps_train)
+                np.save(self.doc.basedir+'/sigma2s_train.npy', sigma2s_train)
             sys.stdout.flush()
         t_1 = time.time()
         traintime = t_1 - t_0
@@ -175,6 +178,7 @@ class BaseRegressor(nn.Module):
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
             np.save(self.doc.basedir+'/true_amps.npy', amps_test)
+            np.save(self.doc.basedir+'/sigma2s_amps.npy', sigma2s_test)
 
             self.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
                           preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
@@ -187,7 +191,6 @@ class BaseRegressor(nn.Module):
         pass
      
     def statistics(self, preds_list, sigma2s_list,):
-        # TODO: mean is not properly working, cuts off the tails of the distributions
         preds = np.mean(preds_list, axis=1)
         sigma_pred = np.std(preds_list, axis=1)
         sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))

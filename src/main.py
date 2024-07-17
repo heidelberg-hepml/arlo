@@ -47,6 +47,8 @@ def main():
 
     model = params.get("model", "MLP")
     print('model: ', model)
+    print("device!")
+    print('device: ', device)
     try:
         model = getattr(models, model)(params, device, doc)
     except AttributeError:
@@ -63,7 +65,12 @@ def main():
         else:
             amps_pred = np.load(doc.basedir+'/pred_amps.npy')
             amps_true = np.load(doc.basedir+'/true_amps.npy')
-            model.plot_all(amps_pred, amps_true)
+            amps_sigma2s = np.load(doc.basedir+'/sigma2s_amps.npy')
+            train_pred = np.load(doc.basedir+'/pred_train.npy')
+            train_true = np.load(doc.basedir+'/amps_train.npy')
+            train_sigma2s = np.load(doc.basedir+'/sigma2s_train.npy')
+            model.plot_all(preds=amps_pred, sigma_test=amps_sigma2s, truth=amps_true,
+                          preds_train=train_pred, sigma_train=train_sigma2s, truth_train=train_true)
 
     # save parameter file with new entries
     with open(doc.get_file('final_params.yaml'), 'w') as f:

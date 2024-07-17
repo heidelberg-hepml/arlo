@@ -149,7 +149,7 @@ class Bayesian(BaseRegressor):
 
     @torch.inference_mode()
     def predict_werrors(self, data_loader):
-        all_amps_mean, all_amps_sigmas2 = [], [], []
+        all_amps_mean, all_amps_sigmas2 = [], []
         N_samp = self.params.get("n_sample", 1)
         print(N_samp)
         for _ in range(N_samp):  # Loop over samples
