@@ -48,7 +48,7 @@ class BaseRegressor(nn.Module):
         pass
 
     def prepare_training(self, ):
-        self.train_loader, self.test_loader, self.val_loader = get_loaders(
+        self.train_loader, self.test_loader, self.val_loader, self.train_nos_loader = get_loaders(
                 self.params.get('file_path'),
                 self.params.get('split_fractions', [0.7,0.2,0.1]),
                 self.params.get('batch_size', 256),
@@ -152,7 +152,7 @@ class BaseRegressor(nn.Module):
                 est = (t1-t_0)*n_epochs
                 print(f'Training time estimate: {est/60:.2f} min = {est/60**2:.2f} h')
             if epoch == n_epochs-1:
-                preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_loader)
+                preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
                 print('preds_train: ', preds_train.shape)
                 self.statistics(preds_train, sigma2s_train)
                 np.save(self.doc.basedir+'/pred_train.npy', preds_train)

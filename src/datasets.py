@@ -21,6 +21,7 @@ def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu
                               split='valid', device=device)
 
     train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
+    train_noshuffle_dataloader =  DataLoader(train_dataset, batch_size=batch_size, shuffle=False)
     test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
     val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=shuffle)
     
@@ -28,7 +29,7 @@ def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu
     print("Test dataloader of shape: ", test_dataset.features.shape)
     print("Valid dataloader of shape: ", val_dataset.features.shape)
 
-    return train_dataloader, test_dataloader, val_dataloader
+    return train_dataloader, test_dataloader, val_dataloader, train_noshuffle_dataloader
 
 class ARLODataset(Dataset):
     """
