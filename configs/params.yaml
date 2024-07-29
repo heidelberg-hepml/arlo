@@ -1,8 +1,9 @@
 #Dataset
-run_name: 'testing'
+run_name: 'training_099_2'
 file_path: '/remote/pi102a/luebbe/amplitudes/datasets/gg2aag.npy'
 split_fractions: [0.7,0.2,0.1]
 batch_size: 256
+no_stoch: False
 
 #Training
 
