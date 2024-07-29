@@ -81,12 +81,20 @@ class MLP(BaseRegressor):
         take the input features and predict the amplitude
         """
         features, truth = self.get_inputs(x)
-
+    
         pred = self.net(features)
-        loss = torch.mean((pred - truth)**2)
-        d_results = {}
+        if self.params.get('no_stoch', False):
+            mu = pred[:,0]
+            logsigma2 = torch.ones_like(mu)
+        else:
+            mu, logsigma2 = pred[:,0], pred[:,1]
+        logsigma2 = logsigma2.clamp(-20, 11)
+        reco = (mu[:,None]-truth)**2
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        loss = torch.mean(amp_loss)
 
-        return loss, d_results
+        d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item()}
+        return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
         features = x[0]

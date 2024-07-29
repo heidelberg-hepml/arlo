@@ -88,7 +88,11 @@ class RepulsiveEnsemble(BaseRegressor):
         features, truth = self.add_channels(features, truth)
 
         pred = self.net(features)
-        mu, logsigma2 = pred[:,:,0], pred[:,:,1]
+        if self.params.get('no_stoch', False):
+            mu = pred[:,:,0]
+            logsigma2 = torch.ones_like(mu)
+        else:
+            mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
         reco = (mu - truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.squeeze().exp() + logsigma2.squeeze())
@@ -132,7 +136,11 @@ class RepulsiveEnsemble(BaseRegressor):
             features, truth_wch = self.add_channels(features, truth)
 
             pred = self.net(features)
-            mu, logsigma2 = pred[:,:,0], pred[:,:,1]
+            if self.params.get('no_stoch', False):
+                mu = pred[:,:,0]
+                logsigma2 = torch.ones_like(mu)
+            else:
+                mu, logsigma2 = pred[:,:,0], pred[:,:,1]
             
             logsigma2 = logsigma2.clip(-20, 11)
             sigmas2 = torch.exp(logsigma2)
