@@ -100,9 +100,13 @@ class Bayesian(BaseRegressor):
             logsigma2 = torch.ones_like(mu) # device = self.device ?
         else:
             mu, logsigma2 = pred[:,0], pred[:,1]
+
         logsigma2 = logsigma2.clamp(-20, 11)
+
+        # print(logsigma2)
         reco = (mu[:,None]-truth)**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        # print('amp_loss: ', amp_loss)
         kl_loss = self.get_kl()
         loss = torch.mean(amp_loss) + kl_loss/self.n_traindata
 
@@ -209,6 +213,8 @@ class Bayesian(BaseRegressor):
 
             dummy_features, mean = fn(dummy_features, mean, rev=True)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+            # print(sigmas2_list)
 
         return mean, sigmas2_list, amps_true
     

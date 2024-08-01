@@ -98,13 +98,43 @@ class MLP(BaseRegressor):
 
     def get_inputs(self, x):#TODO: add weights if needed
         features = x[0]
+        print(features)
         amplitude = x[1]
         return features, amplitude
-
+    
     @torch.inference_mode()
     def pred_batch(self, x):
         features, amps = self.get_inputs(x)
 
         pred = self.net(features)
+
         return pred.cpu().numpy(), amps.cpu().numpy()
 
+    @torch.inference_mode()
+    def predict_werrors(self, data_loader):
+        mean = np.array([])
+        amps_true = np.array([])
+        sigmas2_list = np.array([])
+        for batch_id, x in enumerate(data_loader):
+            # calculate prediction similar to pred_batch function
+            features, amp_batch = self.get_inputs(x)
+        
+            # self.enable_map()
+            pred_batch = self.net(features)
+
+            if self.params.get('no_stoch', False):
+                mu = pred_batch[:,0]
+                logsigma2 = torch.ones_like(mu)
+            else:
+                mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+
+            logsigma2 = logsigma2.clip(-20, 11)
+
+            sigmas2 = torch.exp(logsigma2)
+ 
+            # amps_pred = np.append(amps_pred, pred_batch)
+            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+            mean = np.append(mean, mu.detach().cpu().numpy())
+            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
+
+        return mean, sigmas2_list, amps_true

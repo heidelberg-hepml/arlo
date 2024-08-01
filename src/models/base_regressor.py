@@ -193,6 +193,7 @@ class BaseRegressor(nn.Module):
     def statistics(self, preds_list, sigma2s_list,):
         preds = np.mean(preds_list, axis=1)
         sigma_pred = np.std(preds_list, axis=1)
+        # print(sigma2s_list)
         sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))
         sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
     
