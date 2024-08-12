@@ -98,7 +98,6 @@ class MLP(BaseRegressor):
 
     def get_inputs(self, x):#TODO: add weights if needed
         features = x[0]
-        print(features)
         amplitude = x[1]
         return features, amplitude
     
@@ -137,4 +136,15 @@ class MLP(BaseRegressor):
             mean = np.append(mean, mu.detach().cpu().numpy())
             sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
 
-        return mean, sigmas2_list, amps_true
+            means = np.stack((mean, mean), axis=1)
+            sigmas2_lists = np.stack((sigmas2_list, sigmas2_list), axis=1)
+
+            dummy_features = np.empty(1)
+            for fn in self.transforms[::-1]:
+                #this gives access to original means before postprocessing
+                dummy_features, sigmas2_lists = fn(dummy_features, means, rev=True, is_sigma=True, sigmas2=sigmas2_lists)
+
+                dummy_features, means = fn(dummy_features, means, rev=True)
+                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+        return means, sigmas2_lists, amps_true

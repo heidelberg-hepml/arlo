@@ -191,6 +191,7 @@ class BaseRegressor(nn.Module):
         pass
      
     def statistics(self, preds_list, sigma2s_list,):
+        print("preds list shape: ", preds_list.shape)
         preds = np.mean(preds_list, axis=1)
         sigma_pred = np.std(preds_list, axis=1)
         # print(sigma2s_list)
