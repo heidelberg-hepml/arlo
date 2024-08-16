@@ -23,12 +23,8 @@ class SimpleMLP(nn.Module):
             'bayesian': False,
             'repulsive': False,
             'channels': None,
-<<<<<<< HEAD
-            'activation': 'nn.ReLU'
-=======
             'activation': 'nn.ReLU',
             'dropout': 0.0
->>>>>>> bayesian
             }
 
         for k, p in defaults.items():
