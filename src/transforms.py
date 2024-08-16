@@ -7,9 +7,12 @@ class LogAmp(object):
     """
     Take the log of the amplitude
     """
-    def __call__(self, features, amps, rev=False):
+    def __call__(self, features, amps, rev=False, is_sigma=False, sigmas2=None):
         if rev:
-            transf_amp = np.exp(amps)
+            if is_sigma:
+                transf_amp = sigmas2 * np.exp(2*amps)
+            else:
+                transf_amp = np.exp(amps)
         else:
             transf_amp = np.log(amps)
         return features, transf_amp
@@ -49,10 +52,15 @@ class StandardizeFromFile(object):
         np.save(self.std_path, self.std)
         self.written = True
 
-    def __call__(self, features, amps, rev=False):
+    def __call__(self, features, amps, rev=False, is_sigma=False, sigmas2=None):
         if rev:
             transformed = features*self.std[:-1] + self.mean[:-1]
-            t_amps = amps*self.std[-1] + self.mean[-1]
+            if is_sigma:
+                t_amps = sigmas2 * (self.std[-1])**2
+            else:
+                # print(amps.shape)
+                # print(self.std[-1].shape)
+                t_amps = amps*self.std[-1] + self.mean[-1]
         else:
             if not self.written:
                 self.write(features, amps)

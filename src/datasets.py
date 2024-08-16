@@ -21,14 +21,15 @@ def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu
                               split='valid', device=device)
 
     train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
-    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=shuffle)
+    train_noshuffle_dataloader =  DataLoader(train_dataset, batch_size=batch_size, shuffle=False)
+    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
     val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=shuffle)
     
     print("Train dataloader of shape: ", train_dataset.features.shape) 
     print("Test dataloader of shape: ", test_dataset.features.shape)
     print("Valid dataloader of shape: ", val_dataset.features.shape)
 
-    return train_dataloader, test_dataloader, val_dataloader
+    return train_dataloader, test_dataloader, val_dataloader, train_noshuffle_dataloader
 
 class ARLODataset(Dataset):
     """
@@ -56,13 +57,15 @@ class ARLODataset(Dataset):
 
 
         total_size = len(self.features)
-        trn_size = int(split_fractions[0] * total_size)
+        trn_size_test = int(split_fractions[0] * total_size)
+        # keep test and validation data the same
+        trn_size = int(0.7 * total_size)
         test_size = int(split_fractions[1] * total_size)
         val_size = total_size - trn_size - test_size
 
         if split == 'train':
-            self.features = self.features[:trn_size]
-            self.amps = self.amps[:trn_size]
+            self.features = self.features[:trn_size_test]
+            self.amps = self.amps[:trn_size_test]
         elif split == 'test':
             self.features = self.features[trn_size:trn_size+test_size]
             self.amps = self.amps[trn_size:trn_size+test_size]

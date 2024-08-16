@@ -71,7 +71,7 @@ class Bayesian(BaseRegressor):
             if self.use_scheduler:
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
-
+    
     @torch.inference_mode()
     def validate_one_epoch(self):
 
@@ -87,7 +87,7 @@ class Bayesian(BaseRegressor):
         self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
         if self.log:
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
-
+        
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -95,10 +95,18 @@ class Bayesian(BaseRegressor):
         features, truth = self.get_inputs(x)
 
         pred = self.net(features)
-        mu, logsigma2 = pred[:,0], pred[:,1]
-       
+        if self.params.get('no_stoch', False):
+            mu = pred[:,0]
+            logsigma2 = torch.ones_like(mu) # device = self.device ?
+        else:
+            mu, logsigma2 = pred[:,0], pred[:,1]
+
+        logsigma2 = logsigma2.clamp(-20, 11)
+
+        # print(logsigma2)
         reco = (mu[:,None]-truth)**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        # print('amp_loss: ', amp_loss)
         kl_loss = self.get_kl()
         loss = torch.mean(amp_loss) + kl_loss/self.n_traindata
 
@@ -112,12 +120,12 @@ class Bayesian(BaseRegressor):
         return features, amplitude
 
     @torch.inference_mode()
-    def pred_batch(self, x):
+    def pred_batch(self, x): # features in network, amps: target/truth
         features, amps = self.get_inputs(x)
-        
+
         self.enable_map()
         pred = self.net(features)
-        mu, logsigma2 = pred[:,0], pred[:,1]
+        mu, logsigma2 = pred[:,0], pred[:,1]  
 
         return mu.cpu().numpy(), amps.cpu().numpy()
 
@@ -146,3 +154,67 @@ class Bayesian(BaseRegressor):
         """ samples a new random state for the Bayesian layers """
         for layer in self.bayesian_layers:
             layer.reset_random()
+
+    @torch.inference_mode()
+    def predict_werrors(self, data_loader):
+        all_amps_mean, all_amps_sigmas2 = [], []
+        N_samp = self.params.get("n_sample", 1)
+        print(N_samp)
+        for _ in range(N_samp):  # Loop over samples
+            self.reset_random() # straightforward way to get a different random sample from the bnn
+            mean_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
+
+            all_amps_mean.append(mean_amps)
+            all_amps_sigmas2.append(sigmas2_amps)
+
+        preds = np.stack(all_amps_mean, axis=1)
+        sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
+
+        return preds, sigmas2_list, true_amps
+
+    def batch_statistics(self, data_loader, ):
+        """
+        Calculating mean and standard deviation per batch
+        """
+        #TODO 
+        # only loop for data set, loop over samples in another function
+        mean = np.array([])
+        amps_true = np.array([])
+        sigmas2_list = np.array([])
+
+        for batch_id, x in enumerate(data_loader):
+            # calculate prediction similar to pred_batch function
+            features, amp_batch = self.get_inputs(x)
+        
+            # self.enable_map()
+            pred_batch = self.net(features)
+
+            if self.params.get('no_stoch', False):
+                mu = pred_batch[:,0]
+                logsigma2 = torch.ones_like(mu)
+            else:
+                mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+
+            logsigma2 = logsigma2.clip(-20, 11)
+
+            sigmas2 = torch.exp(logsigma2)
+ 
+            # amps_pred = np.append(amps_pred, pred_batch)
+            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+            mean = np.append(mean, mu.detach().cpu().numpy())
+            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
+        
+
+        # transform std
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            #this gives access to original means before postprocessing
+            dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, is_sigma=True, sigmas2=sigmas2_list)
+
+            dummy_features, mean = fn(dummy_features, mean, rev=True)
+            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+            # print(sigmas2_list)
+
+        return mean, sigmas2_list, amps_true
+    

@@ -81,22 +81,70 @@ class MLP(BaseRegressor):
         take the input features and predict the amplitude
         """
         features, truth = self.get_inputs(x)
-
+    
         pred = self.net(features)
-        loss = torch.mean((pred - truth)**2)
-        d_results = {}
+        if self.params.get('no_stoch', False):
+            mu = pred[:,0]
+            logsigma2 = torch.ones_like(mu)
+        else:
+            mu, logsigma2 = pred[:,0], pred[:,1]
+        logsigma2 = logsigma2.clamp(-20, 11)
+        reco = (mu[:,None]-truth)**2
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        loss = torch.mean(amp_loss)
 
-        return loss, d_results
+        d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item()}
+        return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
         features = x[0]
         amplitude = x[1]
         return features, amplitude
-
+    
     @torch.inference_mode()
     def pred_batch(self, x):
         features, amps = self.get_inputs(x)
 
         pred = self.net(features)
+
         return pred.cpu().numpy(), amps.cpu().numpy()
 
+    @torch.inference_mode()
+    def predict_werrors(self, data_loader):
+        mean = np.array([])
+        amps_true = np.array([])
+        sigmas2_list = np.array([])
+        for batch_id, x in enumerate(data_loader):
+            # calculate prediction similar to pred_batch function
+            features, amp_batch = self.get_inputs(x)
+        
+            # self.enable_map()
+            pred_batch = self.net(features)
+
+            if self.params.get('no_stoch', False):
+                mu = pred_batch[:,0]
+                logsigma2 = torch.ones_like(mu)
+            else:
+                mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+
+            logsigma2 = logsigma2.clip(-20, 11)
+
+            sigmas2 = torch.exp(logsigma2)
+ 
+            # amps_pred = np.append(amps_pred, pred_batch)
+            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+            mean = np.append(mean, mu.detach().cpu().numpy())
+            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
+
+            means = np.stack((mean, mean), axis=1)
+            sigmas2_lists = np.stack((sigmas2_list, sigmas2_list), axis=1)
+
+            dummy_features = np.empty(1)
+            for fn in self.transforms[::-1]:
+                #this gives access to original means before postprocessing
+                dummy_features, sigmas2_lists = fn(dummy_features, means, rev=True, is_sigma=True, sigmas2=sigmas2_lists)
+
+                dummy_features, means = fn(dummy_features, means, rev=True)
+                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+
+        return means, sigmas2_lists, amps_true

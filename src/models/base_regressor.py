@@ -1,3 +1,4 @@
+
 import os
 import time
 import sys
@@ -40,15 +41,14 @@ class BaseRegressor(nn.Module):
         param_count = sum(p.numel() for p in self.net.parameters() if p.requires_grad)
         print(f'init model: Model has {param_count} parameters')
         self.params['parameter_count'] = param_count
+        N_samp = self.params.get("n_sample", 1)
+        N_samp_train = self.params.get("n_sample_train", 1)
 
     def define_model(self, ):
         pass
 
-    def pred_batch(self, ):
-        pass
-
     def prepare_training(self, ):
-        self.train_loader, self.test_loader, self.val_loader = get_loaders(
+        self.train_loader, self.test_loader, self.val_loader, self.train_nos_loader = get_loaders(
                 self.params.get('file_path'),
                 self.params.get('split_fractions', [0.7,0.2,0.1]),
                 self.params.get('batch_size', 256),
@@ -56,7 +56,7 @@ class BaseRegressor(nn.Module):
                 self.device,
                 shuffle=True,
                 )
-
+        
         self.use_scheduler = self.params.get('use_scheduler', False)
         self.train_losses = np.array([])
         self.train_losses_epoch = np.array([])
@@ -151,6 +151,13 @@ class BaseRegressor(nn.Module):
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
                 print(f'Training time estimate: {est/60:.2f} min = {est/60**2:.2f} h')
+            if epoch == n_epochs-1:
+                preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
+                print('preds_train: ', preds_train.shape)
+                self.statistics(preds_train, sigma2s_train)
+                np.save(self.doc.basedir+'/pred_train.npy', preds_train)
+                np.save(self.doc.basedir+'/amps_train.npy', amps_train)
+                np.save(self.doc.basedir+'/sigma2s_train.npy', sigma2s_train)
             sys.stdout.flush()
         t_1 = time.time()
         traintime = t_1 - t_0
@@ -163,12 +170,18 @@ class BaseRegressor(nn.Module):
         # implement plotting
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
-            preds, amps = self.predict()
+            # TODO switch between pred types using a param?
+            preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
+            print('preds_test: ', preds_test.shape)
+            self.statistics(preds_test, sigma2s_test)
+            # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
-            np.save(self.doc.basedir+'/pred_amps.npy', preds)
-            np.save(self.doc.basedir+'/true_amps.npy', amps)
+            np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
+            np.save(self.doc.basedir+'/true_amps.npy', amps_test)
+            np.save(self.doc.basedir+'/sigma2s_amps.npy', sigma2s_test)
 
-            self.plot_all(preds=preds, truth=amps) #TODO: only looking at test dl
+            self.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
+                          preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
 
     def train_one_epoch(self):
         pass
@@ -176,7 +189,20 @@ class BaseRegressor(nn.Module):
     @torch.inference_mode()
     def validate_one_epoch(self):
         pass
+     
+    def statistics(self, preds_list, sigma2s_list,):
+        print("preds list shape: ", preds_list.shape)
+        preds = np.mean(preds_list, axis=1)
+        sigma_pred = np.std(preds_list, axis=1)
+        # print(sigma2s_list)
+        sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))
+        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
     
+        print('median sig stoch: ', np.median(sigma_stoch))
+        print('median sig pred: ', np.median(sigma_pred))
+        print('median sig tot: ', np.median(sigma_tot))
+        print('median preds: ', np.median(preds))
+ 
     @torch.inference_mode()
     def predict(self, ):
     #TODO: Only the test dataset or everything?
@@ -193,11 +219,20 @@ class BaseRegressor(nn.Module):
             dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
         return amps_pred, amps_true
+    
+    def pred_batch(self, ):
+        pass
 
+    @torch.inference_mode()
+    def predict_werrors(self, ):
+        pass
 
-    def plot_all(self, preds, truth):
-        plots = Plots(preds, truth, self.doc, self.params)
-        plots.plot_amplitudes(preds, truth)
+    def plot_all(self, preds, sigma_test, truth, 
+                 preds_train, sigma_train, truth_train):
+        plots = Plots(preds, sigma_test, truth, preds_train, 
+                      sigma_train, truth_train, self.doc, self.params)
+        plots.plot_amplitudes(preds, sigma_test, truth, preds_train, 
+                             sigma_train, truth_train)
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""

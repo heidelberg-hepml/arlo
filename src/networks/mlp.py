@@ -23,7 +23,12 @@ class SimpleMLP(nn.Module):
             'bayesian': False,
             'repulsive': False,
             'channels': None,
+<<<<<<< HEAD
             'activation': 'nn.ReLU'
+=======
+            'activation': 'nn.ReLU',
+            'dropout': 0.0
+>>>>>>> bayesian
             }
 
         for k, p in defaults.items():
@@ -41,7 +46,7 @@ class SimpleMLP(nn.Module):
         
         self.blocks = nn.ModuleList([
             SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels, 
-                            activation=self.activation) for i, (n, m) in enumerate(pairwise(all_dims))
+                            activation=self.activation, dropout=self.dropout) for i, (n, m) in enumerate(pairwise(all_dims))
             ])
         
         self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels) if self.repulsive \
