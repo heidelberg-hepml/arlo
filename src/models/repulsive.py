@@ -89,7 +89,11 @@ class RepulsiveEnsemble(BaseRegressor):
         features, truth = self.add_channels(features, truth)
 
         pred = self.net(features)
-        mu, logsigma2 = pred[:,:,0], pred[:,:,1]
+        if self.params.get('no_stoch', False):
+            mu = pred[:,:,0]
+            logsigma2 = torch.ones_like(mu)
+        else:
+            mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
         reco = (mu - truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.squeeze().exp() + logsigma2.squeeze())
@@ -122,38 +126,31 @@ class RepulsiveEnsemble(BaseRegressor):
         return pred.cpu().numpy(), amps.cpu().numpy()
 
     @torch.inference_mode()
-    def predict_werrors(self, ):
-        mean_amps, sigmas2_amps, true_amps = self.batch_statistics()
+    def predict_werrors(self, data_loader):
+        mean_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
+        return mean_amps, sigmas2_amps, true_amps
 
-        preds = np.mean(mean_amps, axis=0)
-        sigma_pred = np.std(mean_amps, axis=0)
-        sigma_stoch = np.sqrt(np.mean(sigmas2_amps, axis=0))
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
-    
-        print('median sig stoch: ', np.median(sigma_stoch))
-        print('median sig pred: ', np.median(sigma_pred))
-        print('median sig tot: ', np.median(sigma_tot))
-        print('median preds: ', np.median(preds))
-
-        return preds, sigma_stoch, sigma_pred, true_amps
-
-    def batch_statistics(self, ):
-        mean = np.empty((10, 0))
+    def batch_statistics(self, data_loader):
+        mean = np.empty((0, self.channels))
         amps_true = np.array([])
-        sigmas2_list = np.empty((10,0))
-        for batch_id, x in enumerate(self.test_loader):
+        sigmas2_list = np.empty((0, self.channels))
+        for batch_id, x in enumerate(data_loader):
             features, truth = self.get_inputs(x)
             features, truth_wch = self.add_channels(features, truth)
 
             pred = self.net(features)
-            mu, logsigma2 = pred[:,:,0], pred[:,:,1]
+            if self.params.get('no_stoch', False):
+                mu = pred[:,:,0]
+                logsigma2 = torch.ones_like(mu)
+            else:
+                mu, logsigma2 = pred[:,:,0], pred[:,:,1]
             
             logsigma2 = logsigma2.clip(-20, 11)
             sigmas2 = torch.exp(logsigma2)
             
             amps_true = np.append(amps_true, truth.detach().cpu().numpy())
-            mean = np.append(mean, mu.detach().cpu().numpy(), axis=1)
-            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy(), axis=1)
+            mean = np.append(mean, mu.detach().cpu().numpy().T, axis=0)
+            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy().T, axis=0)
 
         dummy_features = np.empty(1)
 
@@ -161,10 +158,10 @@ class RepulsiveEnsemble(BaseRegressor):
         for ch_id, channel in enumerate(range(self.channels)):
             for fn in self.transforms[::-1]:
                 #this gives access to original means before postprocessing
-                dummy_features, sigmas2_list[ch_id] = fn(dummy_features, mean[ch_id], rev=True, 
-                                                         is_sigma=True, sigmas2=sigmas2_list[ch_id])
+                dummy_features, sigmas2_list[:,ch_id] = fn(dummy_features, mean[:,ch_id], rev=True, 
+                                                           is_sigma=True, sigmas2=sigmas2_list[:,ch_id])
 
-                dummy_features, mean[ch_id] = fn(dummy_features, mean[ch_id], rev=True)
+                dummy_features, mean[:,ch_id] = fn(dummy_features, mean[:,ch_id], rev=True)
 
         #separately transform true amps
         for fn in self.transforms[::-1]:

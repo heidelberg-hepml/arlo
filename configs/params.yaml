@@ -1,8 +1,9 @@
 #Dataset
-run_name: 'testing'
-file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
+run_name: 'training_099_2'
+file_path: '/remote/pi102a/luebbe/amplitudes/datasets/gg2aag.npy'
 split_fractions: [0.7,0.2,0.1]
 batch_size: 256
+no_stoch: False
 
 #Training
 
@@ -24,7 +25,7 @@ use_scheduler: True
 lr_scheduler: one_cycle_lr
 max_lr: 1.e-3
 
-n_epochs: 20
+n_epochs: 2
 cycle_epochs: 20
 
 # Model
@@ -33,6 +34,6 @@ network: SimpleMLP
 hidden_dim: [128, 128, 128]
 
 #Validation
-val_interval: 10
+val_interval: 2
 predict: True
   
