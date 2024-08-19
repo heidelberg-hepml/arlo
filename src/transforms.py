@@ -10,7 +10,7 @@ class LogAmp(object):
     def __call__(self, features, amps, rev=False, is_sigma=False, sigmas2=None):
         if rev:
             if is_sigma:
-                transf_amp = sigmas2.astype('float64') * np.exp(2*amps.astype('float64'))
+                transf_amp = sigmas2 * np.exp(2*amps)
             else:
                 transf_amp = np.exp(amps)
         else:
@@ -55,7 +55,7 @@ class StandardizeFromFile(object):
         if rev:
             if is_sigma:
                 transformed = features
-                t_amps = sigmas2.astype('float64') * ((self.std[-1])**2).astype('float64')
+                t_amps = sigmas2 * ((self.std[-1])**2)
             else:
                 transformed = features*self.std[:-1] + self.mean[:-1]
                 t_amps = amps*self.std[-1] + self.mean[-1]
