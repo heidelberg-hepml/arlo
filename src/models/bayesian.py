@@ -19,6 +19,8 @@ class Bayesian(BaseRegressor):
         Build the network
         """
         net = self.params.get("network", "Mlp")
+        print("INFO: prior precision in bayesian layers set to ", self.params.get('bay_prior_prec', 1.0))
+        print("INFO: std initialization of weights in bayesian layers set to ", self.params.get('bay_std_init', -9.0))
         self.bayesian_layers = []
         try:
             net = getattr(networks, net)(self.params).to(self.device)
