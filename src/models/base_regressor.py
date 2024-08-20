@@ -154,7 +154,7 @@ class BaseRegressor(nn.Module):
             if epoch == n_epochs-1:
                 preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
                 print('preds_train: ', preds_train.shape)
-                self.statistics(preds_train, sigma2s_train)
+                self.statistics(preds_train, sigma2s_train, amps_train)
                 np.save(self.doc.basedir+'/pred_train.npy', preds_train)
                 np.save(self.doc.basedir+'/amps_train.npy', amps_train)
                 np.save(self.doc.basedir+'/sigma2s_train.npy', sigma2s_train)
@@ -173,7 +173,7 @@ class BaseRegressor(nn.Module):
             # TODO switch between pred types using a param?
             preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
             print('preds_test: ', preds_test.shape)
-            self.statistics(preds_test, sigma2s_test)
+            self.statistics(preds_test, sigma2s_test, amps_test)
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
@@ -190,8 +190,10 @@ class BaseRegressor(nn.Module):
     def validate_one_epoch(self):
         pass
      
-    def statistics(self, preds_list, sigma2s_list,):
+    def statistics(self, preds_list, sigma2s_list, amps_list, ):
         print("preds list shape: ", preds_list.shape)
+        print("amps list shape: ", amps_list.shape)
+        amps = amps_list
         preds = np.mean(preds_list, axis=1)
         sigma_pred = np.std(preds_list, axis=1)
         # print(sigma2s_list)
@@ -202,6 +204,11 @@ class BaseRegressor(nn.Module):
         print('median sig pred: ', np.median(sigma_pred))
         print('median sig tot: ', np.median(sigma_tot))
         print('median preds: ', np.median(preds))
+        print('relative uncertainties: ')
+        print('median sig stoch / amps: ', np.median(sigma_stoch/amps))
+        print('median sig pred / amps: ', np.median(sigma_pred/amps))
+        print('median sig tot / amps: ', np.median(sigma_tot/amps))
+
  
     @torch.inference_mode()
     def predict(self, ):
