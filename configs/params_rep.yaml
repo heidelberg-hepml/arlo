@@ -1,14 +1,14 @@
 #Dataset
-run_name: 'testing'
+run_name: 'rep_beta0_smallnet_nostoch'
 file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
 split_fractions: [0.7, 0.2, 0.1]
-batch_size: 256
+batch_size: 1024
 
 #Training
 
 bayesian: False
 repulsive: True
-channels: 10
+channels: 50
 prior_width: 1
 beta: 1
 
@@ -23,18 +23,20 @@ log: True
 lr: 1.e-3
 betas: [0.9, 0.999]
 weight_decay: 0.0
-use_scheduler: False
+use_scheduler: True
 lr_scheduler: one_cycle_lr
 max_lr: 1.e-3
 
-n_epochs: 1
-cycle_epochs: 1
+n_epochs: 100
+cycle_epochs: 100
 
 # Model
 model: RepulsiveEnsemble
 network: SimpleMLP
+no_stoch: False
+hidden_dim: [20, 20, 20, 20]
 
 #Validation
-val_interval: 2
+val_interval: 5
 predict: True
   
