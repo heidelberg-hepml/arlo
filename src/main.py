@@ -70,8 +70,9 @@ def main():
             train_true = np.load(doc.basedir+'/amps_train.npy')
             train_sigma2s = np.load(doc.basedir+'/sigma2s_train.npy')
             model.statistics(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
-            model.plot_all(preds=amps_pred, sigma_test=amps_sigma2s, truth=amps_true,
-                          preds_train=train_pred, sigma_train=train_sigma2s, truth_train=train_true)
+            model.cut_data(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
+            # model.plot_all(preds=amps_pred, sigma_test=amps_sigma2s, truth=amps_true,
+            #               preds_train=train_pred, sigma_train=train_sigma2s, truth_train=train_true)
 
     # save parameter file with new entries
     with open(doc.get_file('final_params.yaml'), 'w') as f:

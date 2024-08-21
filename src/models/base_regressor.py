@@ -155,6 +155,7 @@ class BaseRegressor(nn.Module):
                 preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
                 print('preds_train: ', preds_train.shape)
                 self.statistics(preds_train, sigma2s_train, amps_train)
+                self.cut_data(preds_train, sigma2s_train, amps_train)
                 np.save(self.doc.basedir+'/pred_train.npy', preds_train)
                 np.save(self.doc.basedir+'/amps_train.npy', amps_train)
                 np.save(self.doc.basedir+'/sigma2s_train.npy', sigma2s_train)
@@ -174,6 +175,7 @@ class BaseRegressor(nn.Module):
             preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
             print('preds_test: ', preds_test.shape)
             self.statistics(preds_test, sigma2s_test, amps_test)
+            self.cut_data(preds_train, sigma2s_train, amps_train)
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
             np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
@@ -205,9 +207,9 @@ class BaseRegressor(nn.Module):
         print('median sig tot: ', np.median(sigma_tot))
         print('median preds: ', np.median(preds))
         print('relative uncertainties: ')
-        print('median sig stoch / amps: ', np.median(sigma_stoch/amps))
-        print('median sig pred / amps: ', np.median(sigma_pred/amps))
-        print('median sig tot / amps: ', np.median(sigma_tot/amps))
+        print('median sig stoch / amps: ', np.median(sigma_stoch/preds))
+        print('median sig pred / amps: ', np.median(sigma_pred/preds))
+        print('median sig tot / amps: ', np.median(sigma_tot/preds))
 
  
     @torch.inference_mode()
@@ -261,3 +263,42 @@ class BaseRegressor(nn.Module):
         #self.epoch = state_dicts.get("epoch", 0)
         #self.optim.load_state_dict(state_dicts["opt"])
         self.net.to(self.device)
+
+    def cut_data(self, preds_list, sigma2s_list, amps_list, ):
+        amps = amps_list
+        preds = np.mean(preds_list, axis=1)
+        sigma2s = np.mean(sigma2s_list, axis=1)
+        preds_sorted = np.sort(preds)
+        idx_sorted = np.argsort(preds)
+
+        amps_sorted = amps[idx_sorted]
+        sigma2s_sorted =  sigma2s[idx_sorted]
+        preds_list_sorted = preds_list[idx_sorted]
+
+        # Define the percentage to cut
+        cut_off = 90
+        cutoff_index = int(len(preds_sorted) * (cut_off / 100))
+
+        # Slice the array to get the desired portion
+        preds_cut = preds_sorted[:cutoff_index]
+        sigma2s_cut = sigma2s_sorted [:cutoff_index]
+        amps_cut = amps_sorted[:cutoff_index]
+        preds_list_cut = preds_list_sorted[:cutoff_index]
+
+        print(len(preds_cut))
+        print(preds_list_cut)
+        print("----------------")
+        print(preds_list)
+
+        sigma_pred = np.std(preds_list_cut, axis=1)
+        sigma_stoch = np.sqrt(sigma2s_cut)
+        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
+
+        print('median sig stoch: ', np.median(sigma_stoch))
+        print('median sig pred: ', np.median(sigma_pred))
+        print('median sig tot: ', np.median(sigma_tot))
+        print('median preds: ', np.median(preds_cut))
+        print('relative uncertainties: ')
+        print('median sig stoch / amps: ', np.median(sigma_stoch/preds_cut))
+        print('median sig pred / amps: ', np.median(sigma_pred/preds_cut))
+        print('median sig tot / amps: ', np.median(sigma_tot/preds_cut))
