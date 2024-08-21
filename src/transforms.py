@@ -33,8 +33,8 @@ class StandardizeFromFile(object):
         self.dtype = torch.get_default_dtype()
         try:
             # load from file
-            self.mean = torch.from_numpy(np.load(self.mean_path)).to(self.dtype)
-            self.std = torch.from_numpy(np.load(self.std_path)).to(self.dtype)
+            self.mean = np.load(self.mean_path)
+            self.std = np.load(self.std_path)
             self.written = True
         except FileNotFoundError:
             self.written = False
