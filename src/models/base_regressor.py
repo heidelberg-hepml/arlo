@@ -276,7 +276,7 @@ class BaseRegressor(nn.Module):
         preds_list_sorted = preds_list[idx_sorted]
 
         # Define the percentage to cut
-        cut_off = 90
+        cut_off = self.params.get("cut_off", 100)
         cutoff_index = int(len(preds_sorted) * (cut_off / 100))
 
         # Slice the array to get the desired portion
@@ -285,15 +285,13 @@ class BaseRegressor(nn.Module):
         amps_cut = amps_sorted[:cutoff_index]
         preds_list_cut = preds_list_sorted[:cutoff_index]
 
-        print(len(preds_cut))
-        print(preds_list_cut)
-        print("----------------")
-        print(preds_list)
-
         sigma_pred = np.std(preds_list_cut, axis=1)
         sigma_stoch = np.sqrt(sigma2s_cut)
         sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
 
+
+        print("cut-off values with a cut-off after", cut_off, "%.")
+        print(len(preds_cut))
         print('median sig stoch: ', np.median(sigma_stoch))
         print('median sig pred: ', np.median(sigma_pred))
         print('median sig tot: ', np.median(sigma_tot))
