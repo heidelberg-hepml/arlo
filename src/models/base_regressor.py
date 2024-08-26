@@ -135,6 +135,8 @@ class BaseRegressor(nn.Module):
         self.prepare_training()
         n_epochs = self.params.get('n_epochs', 100)
 
+        best_val_loss = 1e8
+
         t_0 = time.time()
         for epoch in range(n_epochs):
             self.epoch = epoch
@@ -142,7 +144,10 @@ class BaseRegressor(nn.Module):
             self.train_one_epoch()
             if (self.epoch + 1) % self.val_interval == 0:
                 self.eval()
-                self.validate_one_epoch()
+                val_loss = self.validate_one_epoch()
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    self.save(epoch='_best')
             if epoch==0:
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
@@ -184,8 +189,21 @@ class BaseRegressor(nn.Module):
 
     @torch.inference_mode()
     def validate_one_epoch(self):
-        pass
-     
+
+        val_losses = np.array([])
+        # iterate batch wise over input
+        for batch_id, x in enumerate(self.val_loader):
+
+            # calculate batch loss
+            loss, d_results = self.batch_loss(x)
+            val_losses = np.append(val_losses, loss.item())
+
+        self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
+        self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
+        if self.log:
+            self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
+        return self.val_losses_epoch[-1]
+ 
     def statistics(self, preds_list, sigma2s_list,):
         print("preds list shape: ", preds_list.shape)
         preds = np.mean(preds_list, axis=1)
@@ -225,6 +243,9 @@ class BaseRegressor(nn.Module):
 
     def plot_all(self, preds, sigma_test, truth, 
                  preds_train, sigma_train, truth_train):
+        if self.params.get('no_stoch', False):
+            sigma_test *= 0.0
+            sigma_train *= 0.0
         plots = Plots(preds, sigma_test, truth, preds_train, 
                       sigma_train, truth_train, self.doc, self.params)
         plots.plot_amplitudes(preds, sigma_test, truth, preds_train, 

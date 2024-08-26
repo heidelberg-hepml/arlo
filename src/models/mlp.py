@@ -59,23 +59,6 @@ class MLP(BaseRegressor):
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
 
-    @torch.inference_mode()
-    def validate_one_epoch(self):
-
-        val_losses = np.array([])
-        # iterate batch wise over input
-        for batch_id, x in enumerate(self.val_loader):
-
-            # calculate batch loss
-            loss, d_results = self.batch_loss(x)
-            val_losses = np.append(val_losses, loss.item())
-
-        self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
-        self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
-        if self.log:
-            self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
-
-
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -89,11 +72,11 @@ class MLP(BaseRegressor):
         else:
             mu, logsigma2 = pred[:,0], pred[:,1]
         logsigma2 = logsigma2.clamp(-20, 11)
-        reco = (mu[:,None]-truth)**2
+        reco = (mu-truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         loss = torch.mean(amp_loss)
 
-        d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item()}
+        d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
