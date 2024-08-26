@@ -1,14 +1,15 @@
 #Dataset
-run_name: 'testing'
-file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
+run_name: 'RE_cutoff_test_70'
+file_path: '/remote/gpu03/luebbe/amplitudes/datasets/gg2aag.npy'
 split_fractions: [0.7, 0.2, 0.1]
-batch_size: 256
+batch_size: 1024
+no_stoch: False
+
 
 #Training
-
 bayesian: False
 repulsive: True
-channels: 10
+channels: 128
 prior_width: 1
 beta: 1
 
@@ -27,12 +28,17 @@ use_scheduler: False
 lr_scheduler: one_cycle_lr
 max_lr: 1.e-3
 
-n_epochs: 1
-cycle_epochs: 1
+n_epochs: 600
+  #cycle_epochs: 1
+
+# cut-off reduce outliers in the amplitudes
+# cut_off parameter specifies how much we keep (in %)
+cut_off: 90.
 
 # Model
 model: RepulsiveEnsemble
 network: SimpleMLP
+hidden_dim: [128, 128, 128]
 
 #Validation
 val_interval: 2
