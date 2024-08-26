@@ -25,7 +25,6 @@ def main():
     use_cuda = torch.cuda.is_available() and args.use_cuda
 
     device = f'cuda:{args.which_cuda}' if use_cuda else 'cpu'
-    print('device: ', device)
 
     if args.plot:
         doc = Documenter(params['run_name'], existing_run=args.model_dir)
@@ -47,7 +46,6 @@ def main():
 
     model = params.get("model", "MLP")
     print('model: ', model)
-    print("device!")
     print('device: ', device)
     try:
         model = getattr(models, model)(params, device, doc)
@@ -58,10 +56,17 @@ def main():
         model.run_training()
     else:
         if args.predict:
-            model.run_training()
+            model.prepare_training()
             model.load(args.epoch)
-            amps_pred, amps_true = model.predict()
-            model.plot_all(amps_pred, amps_true)
+            preds_train, sigma2s_train, amps_train = model.predict_werrors(model.train_nos_loader)
+            preds_test, sigma2s_test, amps_test = model.predict_werrors(model.test_loader)
+            print('INFO: summary statistics for training data')
+            model.statistics(preds_train, sigma2s_train)
+            print('INFO: summary statistics for test data')
+            model.statistics(preds_test, sigma2s_test)
+
+            model.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
+                          preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
         else:
             amps_pred = np.load(doc.basedir+'/pred_amps.npy')
             amps_true = np.load(doc.basedir+'/true_amps.npy')
@@ -69,10 +74,12 @@ def main():
             train_pred = np.load(doc.basedir+'/pred_train.npy')
             train_true = np.load(doc.basedir+'/amps_train.npy')
             train_sigma2s = np.load(doc.basedir+'/sigma2s_train.npy')
+            
             model.statistics(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
             model.cut_data(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
-            # model.plot_all(preds=amps_pred, sigma_test=amps_sigma2s, truth=amps_true,
-            #               preds_train=train_pred, sigma_train=train_sigma2s, truth_train=train_true)
+            
+            model.plot_all(preds=amps_pred, sigma_test=amps_sigma2s, truth=amps_true,
+                          preds_train=train_pred, sigma_train=train_sigma2s, truth_train=train_true) # looking at test and train dl
 
     # save parameter file with new entries
     with open(doc.get_file('final_params.yaml'), 'w') as f:

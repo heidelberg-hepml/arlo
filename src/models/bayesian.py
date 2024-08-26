@@ -74,22 +74,6 @@ class Bayesian(BaseRegressor):
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
     
-    @torch.inference_mode()
-    def validate_one_epoch(self):
-
-        val_losses = np.array([])
-        # iterate batch wise over input
-        for batch_id, x in enumerate(self.val_loader):
-
-            # calculate batch loss
-            loss, d_results = self.batch_loss(x)
-            val_losses = np.append(val_losses, loss.item())
-
-        self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
-        self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
-        if self.log:
-            self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
-        
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -106,14 +90,14 @@ class Bayesian(BaseRegressor):
         logsigma2 = logsigma2.clamp(-20, 11)
 
         # print(logsigma2)
-        reco = (mu[:,None]-truth)**2
+        reco = (mu-truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         # print('amp_loss: ', amp_loss)
         kl_loss = self.get_kl()
         loss = torch.mean(amp_loss) + kl_loss/self.n_traindata
 
         d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
-                    'logl': amp_loss.mean().item()}
+                    'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
@@ -178,7 +162,6 @@ class Bayesian(BaseRegressor):
         """
         Calculating mean and standard deviation per batch
         """
-        #TODO 
         # only loop for data set, loop over samples in another function
         mean = np.array([])
         amps_true = np.array([])

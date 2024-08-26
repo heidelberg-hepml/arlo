@@ -20,6 +20,7 @@ class RepulsiveEnsemble(BaseRegressor):
         net = self.params.get("network", "Mlp")
         self.channels = self.params.get("channels", None)
         self.beta = self.params.get("beta", 1)
+        self.prior_width = self.params.get("prior_width", 1.0)
         print(f"INFO: repulsive term prefactor: beta = {self.beta}", flush=True)
 
         try:
@@ -64,22 +65,6 @@ class RepulsiveEnsemble(BaseRegressor):
                 self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
                                        self.epoch)
                 
-    @torch.inference_mode()
-    def validate_one_epoch(self):
-
-        val_losses = np.array([])
-        # iterate batch wise over input
-        for batch_id, x in enumerate(self.val_loader):
-
-            # calculate batch loss
-            loss, d_results = self.batch_loss(x)
-            val_losses = np.append(val_losses, loss.item())
-
-        self.val_losses_epoch = np.append(self.val_losses_epoch, val_losses.mean())
-        self.val_losses = np.concatenate([self.val_losses, val_losses], axis=0)
-        if self.log:
-            self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
- 
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -95,15 +80,17 @@ class RepulsiveEnsemble(BaseRegressor):
             mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
         reco = (mu - truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.squeeze().exp() + logsigma2.squeeze())
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         # repulsive term
         k = self.kernel(amp_loss, amp_loss.detach())
-
+        
         amp_mean, amp_std = amp_loss.mean(dim=1), amp_loss.std(dim=1)
-        loss = torch.sum(amp_mean + self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1), dim=0)
+        loss = torch.mean(amp_mean + self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1), dim=0)
 
-        d_result = {'reco': reco.mean().item(), 'rep_logsigma2': logsigma2.mean().item(),
-                    'logl': amp_loss.mean().item()} #TODO: add evaluation for ensemble
+        loss_w = 1/(2*self.n_traindata*self.prior_width**2)*self.weight_norm(self.net)
+        loss += loss_w
+        d_result = {'reco': reco.mean().item(), 'logsigma2': logsigma2.mean().item(),
+                    'logl': amp_loss.mean().item(), 'l2_norm': loss_w.item()} #TODO: add evaluation for ensemble
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed
@@ -180,4 +167,10 @@ class RepulsiveEnsemble(BaseRegressor):
         dnorm2 = (x.reshape(channels,1,-1) - y.reshape(1,channels,-1)).square().sum(dim=2)
         sigma = torch.quantile(dnorm2.detach(), 0.5) / (2 * math.log(channels + 1))
         return torch.exp(- dnorm2 / (2*sigma))
+
+    def weight_norm(self, net):
+        norm = 0
+        for param in net.parameters():
+            norm += (param ** 2).sum()
+        return norm
 
