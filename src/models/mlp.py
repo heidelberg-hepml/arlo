@@ -97,6 +97,7 @@ class MLP(BaseRegressor):
         mean = np.array([])
         amps_true = np.array([])
         sigmas2_list = np.array([])
+
         for batch_id, x in enumerate(data_loader):
             # calculate prediction similar to pred_batch function
             features, amp_batch = self.get_inputs(x)
@@ -118,16 +119,18 @@ class MLP(BaseRegressor):
             amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
             mean = np.append(mean, mu.detach().cpu().numpy())
             sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
+        
 
-            means = np.stack((mean, mean), axis=1)
-            sigmas2_lists = np.stack((sigmas2_list, sigmas2_list), axis=1)
+        # transform std
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            #this gives access to original means before postprocessing
+            dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, is_sigma=True, sigmas2=sigmas2_list)
 
-            dummy_features = np.empty(1)
-            for fn in self.transforms[::-1]:
-                #this gives access to original means before postprocessing
-                dummy_features, sigmas2_lists = fn(dummy_features, means, rev=True, is_sigma=True, sigmas2=sigmas2_lists)
+            dummy_features, mean = fn(dummy_features, mean, rev=True)
+            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
 
-                dummy_features, means = fn(dummy_features, means, rev=True)
-                dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
+            # print(sigmas2_list)
 
-        return means, sigmas2_lists, amps_true
+        return mean.reshape(-1, 1), sigmas2_list.reshape(-1, 1), amps_true
+

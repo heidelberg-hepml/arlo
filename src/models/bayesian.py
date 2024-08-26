@@ -160,7 +160,6 @@ class Bayesian(BaseRegressor):
         """
         Calculating mean and standard deviation per batch
         """
-        #TODO 
         # only loop for data set, loop over samples in another function
         mean = np.array([])
         amps_true = np.array([])
