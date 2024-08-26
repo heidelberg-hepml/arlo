@@ -98,5 +98,5 @@ class StackedLinear(nn.Module):
             bound = 1 / math.sqrt(fan_in) if fan_in > 0 else 0 
             torch.nn.init.uniform_(self.bias[i], -bound, bound) 
     
-    def forward(self, input): 
+    def forward(self, input):
         return torch.baddbmm(self.bias[:,None,:], input, self.weight.transpose(1,2)) 

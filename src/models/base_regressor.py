@@ -79,11 +79,7 @@ class BaseRegressor(nn.Module):
         """ Initialize optimizer and learning rate scheduling """
         if params is None:
             params = self.params
-        if self.repulsive:
-            prior_width = self.params.get('prior_width', 1.)
-            weight_decay = 1 / (2*self.n_traindata*prior_width**2)
-        else:
-            weight_decay = params.get("weight_decay", 0.)
+        weight_decay = params.get("weight_decay", 0.)
 
         self.optimizer = torch.optim.AdamW(
                 self.net.parameters(),
