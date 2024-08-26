@@ -1,9 +1,5 @@
 #Dataset
-<<<<<<< HEAD
-run_name: 'bay_test'
-=======
 run_name: 'bay_test_small'
->>>>>>> main
 file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
 split_fractions: [0.7,0.2,0.1]
 batch_size: 1024
