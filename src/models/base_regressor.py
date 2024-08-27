@@ -205,7 +205,7 @@ class BaseRegressor(nn.Module):
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
         return self.val_losses_epoch[-1]
  
-    def statistics(self, preds_list, sigma2s_list,):
+    def statistics(self, preds_list, sigma2s_list, amps_list):
         print("preds list shape: ", preds_list.shape)
         print("amps list shape: ", amps_list.shape)
         amps = amps_list
