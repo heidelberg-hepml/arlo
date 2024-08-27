@@ -24,7 +24,9 @@ class SimpleMLP(nn.Module):
             'repulsive': False,
             'channels': None,
             'activation': 'nn.ReLU',
-            'dropout': 0.0
+            'dropout': 0.0,
+            'bay_prior_prec': 1.0,
+            'bay_std_init': -9,
             }
 
         for k, p in defaults.items():
@@ -42,7 +44,8 @@ class SimpleMLP(nn.Module):
         
         self.blocks = nn.ModuleList([
             SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels, 
-                            activation=self.activation, dropout=self.dropout) for i, (n, m) in enumerate(pairwise(all_dims))
+                            activation=self.activation, dropout=self.dropout, bay_prior_prec=self.bay_prior_prec,
+                        bay_std_init=self.bay_std_init) for i, (n, m) in enumerate(pairwise(all_dims))
             ])
         
         self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels) if self.repulsive \
@@ -56,7 +59,7 @@ class SimpleMLP(nn.Module):
 
 class SimpleBlock(nn.Module):
     def __init__(self, input_dim, output_dim, dropout=0.0, activation=nn.ReLU, bayesian=False,
-                        repulsive=False, channels=None):
+                        repulsive=False, channels=None, bay_prior_prec=1.0, bay_std_init=-9.0):
         super().__init__()
         self.input_dim = input_dim
         self.output_dim = output_dim
@@ -64,7 +67,7 @@ class SimpleBlock(nn.Module):
         self.repulsive = repulsive
         self.dropout = dropout
         if self.bayesian:
-            self.linear = VBLinear(self.input_dim, self.output_dim)
+            self.linear = VBLinear(self.input_dim, self.output_dim, prior_prec=bay_prior_prec, std_init=bay_std_init)
         elif self.repulsive:
             self.linear = StackedLinear(self.input_dim, self.output_dim, channels)
         else:

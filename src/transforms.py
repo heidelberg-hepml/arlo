@@ -33,7 +33,7 @@ class StandardizeFromFile(object):
         try:
             # load from file
             self.mean = np.load(self.mean_path)
-            self.std =np.load(self.std_path)
+            self.std = np.load(self.std_path)
             self.written = True
         except FileNotFoundError:
             self.written = False

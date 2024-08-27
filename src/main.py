@@ -56,7 +56,6 @@ def main():
         model.run_training()
     else:
         if args.predict:
-            #model.run_training()
             model.prepare_training()
             model.load(args.epoch)
             preds_train, sigma2s_train, amps_train = model.predict_werrors(model.train_nos_loader)
@@ -75,6 +74,9 @@ def main():
             train_pred = np.load(doc.basedir+'/pred_train.npy')
             train_true = np.load(doc.basedir+'/amps_train.npy')
             train_sigma2s = np.load(doc.basedir+'/sigma2s_train.npy')
+            
+            model.statistics(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
+            model.cut_data(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
             
             model.plot_all(preds=amps_pred, sigma_test=amps_sigma2s, truth=amps_true,
                           preds_train=train_pred, sigma_train=train_sigma2s, truth_train=train_true) # looking at test and train dl
