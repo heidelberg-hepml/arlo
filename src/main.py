@@ -58,6 +58,7 @@ def main():
         if args.predict:
             #model.run_training()
             model.prepare_training()
+            print("INFO: Loading model: ", args.epoch)
             model.load(args.epoch)
             preds_train, sigma2s_train, amps_train = model.predict_werrors(model.train_nos_loader)
             preds_test, sigma2s_test, amps_test = model.predict_werrors(model.test_loader)
@@ -66,12 +67,14 @@ def main():
             print('INFO: summary statistics for test data')
             model.statistics(preds_test, sigma2s_test)
 
+            model.save_preds(preds_train, amps_train, sigma2s_train, label='train')
+            model.save_preds(preds_test, amps_test, sigma2s_test, label='test')
             model.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
                           preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
         else:
-            amps_pred = np.load(doc.basedir+'/pred_amps.npy')
-            amps_true = np.load(doc.basedir+'/true_amps.npy')
-            amps_sigma2s = np.load(doc.basedir+'/sigma2s_amps.npy')
+            amps_pred = np.load(doc.basedir+'/pred_test.npy')
+            amps_true = np.load(doc.basedir+'/amps_test.npy')
+            amps_sigma2s = np.load(doc.basedir+'/sigma2s_test.npy')
             train_pred = np.load(doc.basedir+'/pred_train.npy')
             train_true = np.load(doc.basedir+'/amps_train.npy')
             train_sigma2s = np.load(doc.basedir+'/sigma2s_train.npy')

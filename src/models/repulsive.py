@@ -21,7 +21,10 @@ class RepulsiveEnsemble(BaseRegressor):
         self.channels = self.params.get("channels", None)
         self.beta = self.params.get("beta", 1)
         self.prior_width = self.params.get("prior_width", 1.0)
+        self.h = self.params.get("h", None)
         print(f"INFO: repulsive term prefactor: beta = {self.beta}", flush=True)
+        print(f"INFO: Gaussian prior width: sigma2 = {self.prior_width}", flush=True)
+        print(f"INFO: length scale in kernel: h = {self.h}", flush=True)
 
         try:
             return getattr(networks, net)(self.params).to(self.device)
@@ -82,12 +85,12 @@ class RepulsiveEnsemble(BaseRegressor):
         reco = (mu - truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
         # repulsive term
-        k = self.kernel(amp_loss, amp_loss.detach())
+        k = self.kernel(amp_loss, amp_loss.detach(), sigma=self.h)
         
         amp_mean, amp_std = amp_loss.mean(dim=1), amp_loss.std(dim=1)
-        loss = torch.mean(amp_mean + self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1), dim=0)
+        loss = torch.sum(amp_mean + self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1), dim=0)
 
-        loss_w = 1/(2*self.n_traindata*self.prior_width**2)*self.weight_norm(self.net)
+        loss_w = 1/(2*self.n_traindata*self.prior_width)*self.weight_norm(self.net)
         loss += loss_w
         d_result = {'reco': reco.mean().item(), 'logsigma2': logsigma2.mean().item(),
                     'logl': amp_loss.mean().item(), 'l2_norm': loss_w.item()} #TODO: add evaluation for ensemble
@@ -161,11 +164,14 @@ class RepulsiveEnsemble(BaseRegressor):
         tr_amps = truth[None, :].expand(self.channels, dims_a[0], dims_a[1])
         return tr_features, tr_amps
 
-    def kernel(self, x, y):
+    def kernel(self, x, y, sigma=None):
         "RBF kernel with median estimator"
         channels = len(x)
         dnorm2 = (x.reshape(channels,1,-1) - y.reshape(1,channels,-1)).square().sum(dim=2)
-        sigma = torch.quantile(dnorm2.detach(), 0.5) / (2 * math.log(channels + 1))
+        if sigma is None:
+            sigma = torch.quantile(dnorm2.detach(), 0.5) / (2 * math.log(channels + 1))
+        else: 
+            sigma = sigma
         return torch.exp(- dnorm2 / (2*sigma))
 
     def weight_norm(self, net):

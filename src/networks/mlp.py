@@ -24,7 +24,8 @@ class SimpleMLP(nn.Module):
             'repulsive': False,
             'channels': None,
             'activation': 'nn.ReLU',
-            'dropout': 0.0
+            'dropout': 0.0,
+            'init': 'kaiming'
             }
 
         for k, p in defaults.items():
@@ -42,10 +43,10 @@ class SimpleMLP(nn.Module):
         
         self.blocks = nn.ModuleList([
             SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels, 
-                            activation=self.activation, dropout=self.dropout) for i, (n, m) in enumerate(pairwise(all_dims))
+                            activation=self.activation, dropout=self.dropout, init=self.init) for i, (n, m) in enumerate(pairwise(all_dims))
             ])
         
-        self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels) if self.repulsive \
+        self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels, init=self.init) if self.repulsive \
                                 else layer_type(all_dims[-1], self.output_dim)
 
     def forward(self, x):
@@ -56,7 +57,7 @@ class SimpleMLP(nn.Module):
 
 class SimpleBlock(nn.Module):
     def __init__(self, input_dim, output_dim, dropout=0.0, activation=nn.ReLU, bayesian=False,
-                        repulsive=False, channels=None):
+                        repulsive=False, channels=None, init='kaiming'):
         super().__init__()
         self.input_dim = input_dim
         self.output_dim = output_dim
@@ -66,7 +67,7 @@ class SimpleBlock(nn.Module):
         if self.bayesian:
             self.linear = VBLinear(self.input_dim, self.output_dim)
         elif self.repulsive:
-            self.linear = StackedLinear(self.input_dim, self.output_dim, channels)
+            self.linear = StackedLinear(self.input_dim, self.output_dim, channels, init=init)
         else:
             self.linear = nn.Linear(self.input_dim, self.output_dim)
         self.activation = activation()
@@ -82,21 +83,39 @@ class SimpleBlock(nn.Module):
 
 class StackedLinear(nn.Module):
     "Efficient implementation of linear layers for ensembles of networks"
-    def __init__(self, in_features, out_features, channels):
+    def __init__(self, in_features, out_features, channels, init='kaiming'):
         super().__init__()
         self.in_features = in_features
         self.out_features = out_features 
         self.channels = channels
+        self.init = init
         self.weight = nn.Parameter(torch.empty((channels, out_features, in_features))) 
         self.bias = nn.Parameter(torch.empty((channels, out_features)))
         self.reset_parameters() 
     
-    def reset_parameters(self): 
-        for i in range(self.channels): 
-            torch.nn.init.kaiming_uniform_(self.weight[i], a=math.sqrt(5)) 
-            fan_in, _ = torch.nn.init._calculate_fan_in_and_fan_out(self.weight[i]) 
+    def reset_parameters(self):
+        if self.init == 'same':
+            torch.nn.init.kaiming_uniform_(self.weight[0], a=math.sqrt(5))
+            fan_in, _ = torch.nn.init._calculate_fan_in_and_fan_out(self.weight[0]) 
             bound = 1 / math.sqrt(fan_in) if fan_in > 0 else 0 
-            torch.nn.init.uniform_(self.bias[i], -bound, bound) 
+            torch.nn.init.uniform_(self.bias[0], -bound, bound) 
+            for i in range(self.channels):
+                with torch.no_grad():
+                    self.weight[i].copy_(self.weight[0])
+                    self.bias[i].copy_(self.bias[0])
+        elif self.init == 'kaiming':
+            for i in range(self.channels): 
+                torch.nn.init.kaiming_uniform_(self.weight[i], a=math.sqrt(5)) 
+                fan_in, _ = torch.nn.init._calculate_fan_in_and_fan_out(self.weight[i]) 
+                bound = 1 / math.sqrt(fan_in) if fan_in > 0 else 0 
+                torch.nn.init.uniform_(self.bias[i], -bound, bound)
+        elif self.init == 'vblinear':
+            for i in range(self.channels):
+                stdv = 1./math.sqrt(self.weight.size(2))
+                self.weight[i].data.normal_(0, stdv)
+                self.bias[i].data.zero_()
+        else:
+            raise ValueError("Unknown initialization")
     
     def forward(self, input):
         return torch.baddbmm(self.bias[:,None,:], input, self.weight.transpose(1,2)) 

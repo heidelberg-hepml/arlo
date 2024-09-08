@@ -152,13 +152,6 @@ class BaseRegressor(nn.Module):
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
                 print(f'Training time estimate: {est/60:.2f} min = {est/60**2:.2f} h')
-            if epoch == n_epochs-1:
-                preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
-                print('preds_train: ', preds_train.shape)
-                self.statistics(preds_train, sigma2s_train)
-                np.save(self.doc.basedir+'/pred_train.npy', preds_train)
-                np.save(self.doc.basedir+'/amps_train.npy', amps_train)
-                np.save(self.doc.basedir+'/sigma2s_train.npy', sigma2s_train)
             sys.stdout.flush()
         t_1 = time.time()
         traintime = t_1 - t_0
@@ -168,7 +161,9 @@ class BaseRegressor(nn.Module):
 
         print("train_model: Saving final model: ", flush=True)
         self.save()
-        # implement plotting
+        # predict and plotting
+        # load 'best' model
+        self.load(epoch='_best')
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
             # TODO switch between pred types using a param?
@@ -177,9 +172,14 @@ class BaseRegressor(nn.Module):
             self.statistics(preds_test, sigma2s_test)
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
-            np.save(self.doc.basedir+'/pred_amps.npy', preds_test)
-            np.save(self.doc.basedir+'/true_amps.npy', amps_test)
-            np.save(self.doc.basedir+'/sigma2s_amps.npy', sigma2s_test)
+            self.save_preds(preds_test, amps_test, sigma2s_test, label='test')
+
+            print("predicting: start prediction for the training dataset")
+            # predict for the training dataset
+            preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
+            print('preds_train: ', preds_train.shape)
+            self.statistics(preds_train, sigma2s_train)
+            self.save_preds(preds_train, amps_train, sigma2s_train, label='train')
 
             self.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
                           preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
@@ -216,7 +216,8 @@ class BaseRegressor(nn.Module):
         print('median sig pred: ', np.median(sigma_pred))
         print('median sig tot: ', np.median(sigma_tot))
         print('median preds: ', np.median(preds))
- 
+        print('mean preds: ', np.mean(preds))
+
     @torch.inference_mode()
     def predict(self, ):
     #TODO: Only the test dataset or everything?
@@ -250,6 +251,11 @@ class BaseRegressor(nn.Module):
                       sigma_train, truth_train, self.doc, self.params)
         plots.plot_amplitudes(preds, sigma_test, truth, preds_train, 
                              sigma_train, truth_train)
+    
+    def save_preds(self, preds, true, sigmas, label='test'):
+        np.save(self.doc.basedir+f'/pred_{label}.npy', preds)
+        np.save(self.doc.basedir+f'/amps_{label}.npy', true)
+        np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas)
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""
