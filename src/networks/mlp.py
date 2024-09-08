@@ -25,7 +25,7 @@ class SimpleMLP(nn.Module):
             'channels': None,
             'activation': 'nn.ReLU',
             'dropout': 0.0,
-            'init': 'kaiming'
+            'init': 'kaiming',
             'bay_prior_prec': 1.0,
             'bay_std_init': -9,
             }
