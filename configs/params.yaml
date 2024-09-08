@@ -1,13 +1,13 @@
 #Dataset
-run_name: 'training_099_2'
-file_path: '/remote/pi102a/luebbe/amplitudes/datasets/gg2aag.npy'
-split_fractions: [0.7,0.2,0.1]
-batch_size: 256
+run_name: 'MLP_005'
+file_path: '/remote/gpu03/luebbe/amplitudes/datasets/gg2aag.npy'
+split_fractions: [0.005,0.2,0.1]
+batch_size: 1024
 no_stoch: False
 
 #Training
 
-bayesian: True
+bayesian: False
 repulsive: False
 prior_width: 1
 transforms: {
@@ -24,16 +24,21 @@ weight_decay: 0.0
 use_scheduler: True
 lr_scheduler: one_cycle_lr
 max_lr: 1.e-3
+dropout: 0.
 
-n_epochs: 2
-cycle_epochs: 20
+n_epochs: 600
+#cycle_epochs: 20
+n_sample: 2
+
+# cut-off reduce outliers in the amplitudes
+# cut_off parameter specifies how much we keep (in %)
+cut_off: 90.
 
 # Model
-model: Bayesian
+model: MLP
 network: SimpleMLP
 hidden_dim: [128, 128, 128]
 
 #Validation
 val_interval: 2
 predict: True
-  

@@ -3,9 +3,9 @@ run_name: 'rep_721_standard'
 file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
 split_fractions: [0.7, 0.2, 0.1]
 batch_size: 1024
+no_stoch: False
 
 #Training
-
 bayesian: False
 repulsive: True
 channels: 50
@@ -29,7 +29,11 @@ lr_scheduler: one_cycle_lr
 max_lr: 1.e-3
 
 n_epochs: 600
-# cycle_epochs: 100
+#cycle_epochs: 1
+
+# cut-off reduce outliers in the amplitudes
+# cut_off parameter specifies how much we keep (in %)
+cut_off: 90.
 
 # Model
 model: RepulsiveEnsemble

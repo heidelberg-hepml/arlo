@@ -107,7 +107,7 @@ class Plots:
             axs.hist(delta_test, histtype='step', bins=20, range=(-0.5, 0.5), label='test')
             axs.hist(delta_train, histtype='step', bins=20, range=(-0.5, 0.5), label='train')
             axs.set_yscale( 'log' )
-            axs.set_xlabel( "$\Delta$" )
+            axs.set_xlabel( "$\\Delta$" )
             axs.set_ylabel( "number of events" )
             axs.legend()
             fig.tight_layout()
@@ -142,3 +142,31 @@ class Plots:
             fig.tight_layout()
             pdf.savefig(fig)
             plt.close() 
+
+
+            # correlation sigma_syst and sigma_stat
+            fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
+            # axs.scatter(sigma_pred, sigma_stoch, color='blue')
+            bins = np.logspace(-11, -6, 50)
+            h = axs.hist2d(sigma_pred, sigma_stoch, bins=bins, density=True)
+            fig.colorbar(h[3], ax=axs, label='Density')
+
+            axs.set_xlabel( "$\\sigma_{stat}$" )
+            axs.set_ylabel( "$\\sigma_{syst}$" )
+
+            axs.set_yscale('log')
+            axs.set_xscale('log')
+
+            print("sigma_pred min:", sigma_pred.min(), "max:", sigma_pred.max())
+            print("sigma_stoch min:", sigma_stoch.min(), "max:", sigma_stoch.max())
+
+            #axs.set_xlim([0, 5e-07])
+            #axs.set_ylim([0, 5e-07])
+            # axs.legend()
+
+            fig.tight_layout()
+            pdf.savefig(fig)
+            plt.close() 
+
+            
+            
