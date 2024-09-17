@@ -179,7 +179,7 @@ class BaseRegressor(nn.Module):
             # predict for the training dataset
             preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
             print('preds_train: ', preds_train.shape)
-            self.statistics(preds_train, sigma2s_train)
+            self.statistics(preds_train, sigma2s_train, amps_train)
             self.save_preds(preds_train, amps_train, sigma2s_train, label='train')
 
             self.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
