@@ -148,6 +148,7 @@ class BaseRegressor(nn.Module):
                 if val_loss < best_val_loss:
                     best_val_loss = val_loss
                     self.save(epoch='_best')
+                    best_epoch = epoch
             if epoch==0:
                 t1 = time.time()
                 est = (t1-t_0)*n_epochs
@@ -156,11 +157,13 @@ class BaseRegressor(nn.Module):
         t_1 = time.time()
         traintime = t_1 - t_0
         self.params['train_time'] = traintime
+        self.params['best_epoch'] = best_epoch
         print(
             f"train_model: Finished training {n_epochs} epochs after {traintime:.2f} s = {traintime / 60:.2f} min = {traintime / 60 ** 2:.2f} h.", flush=True)
 
         print("train_model: Saving final model: ", flush=True)
         self.save()
+        print("Best epoch is: ", best_epoch, )
         # predict and plotting
         # load 'best' model
         self.load(epoch='_best')
