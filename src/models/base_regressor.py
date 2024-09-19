@@ -215,7 +215,7 @@ class BaseRegressor(nn.Module):
         sigma_stat = np.std(preds_list, axis=1)
         # print(sigma2s_list)
         sigma_syst = np.sqrt(np.mean(sigma2s_list, axis=1))
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
+        sigma_tot = np.sqrt(sigma_stat**2 + sigma_syst**2)
     
         print('median sig syst: ', np.median(sigma_syst))
         print('median sig stat: ', np.median(sigma_stat))
