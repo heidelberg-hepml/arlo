@@ -114,8 +114,11 @@ class RepulsiveEnsemble(BaseRegressor):
 
     @torch.inference_mode()
     def predict_werrors(self, data_loader):
-        mean_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
-        return mean_amps, sigmas2_amps, true_amps
+        mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps = self.batch_statistics(data_loader)
+        self.save_preds(mean_amps, true_amps, sigmas2_stoch, sigmas2_stat,
+                        sigmas2_tot, label=data_loader.dataset.split, store=True)
+
+        return mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps
 
     def batch_statistics(self, data_loader):
         mean = np.empty((0, self.channels))
@@ -139,23 +142,39 @@ class RepulsiveEnsemble(BaseRegressor):
             mean = np.append(mean, mu.detach().cpu().numpy().T, axis=0)
             sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy().T, axis=0)
 
-        dummy_features = np.empty(1)
-
         print("shape of predictions: ", mean.shape)
-        for ch_id, channel in enumerate(range(self.channels)):
-            for fn in self.transforms[::-1]:
-                #this gives access to original means before postprocessing
-                dummy_features, sigmas2_list[:,ch_id] = fn(dummy_features, mean[:,ch_id], rev=True, 
-                                                           is_sigma=True, sigmas2=sigmas2_list[:,ch_id])
+        dummy_features = np.empty(1)
+        # save all preds and unc before postprocessing
+        self.save_preds(mean, amps_true, sigmas2_list, label=f'all_raw_{data_loader.dataset.split}')
 
-                dummy_features, mean[:,ch_id] = fn(dummy_features, mean[:,ch_id], rev=True)
+        # Get mean and std of the ensemble
+        sigmas2_list = sigmas2_list.mean(-1)            # shape (data, )
+        sigmas2_stat = np.var(mean, -1)
+        sigmas2_tot = sigmas2_list + sigmas2_stat
+        mean = mean.mean(-1)                        
 
-        #separately transform true amps
+        nll_syst = np.mean(0.5*(np.log(sigmas2_list) + (mean - amps_true)**2/sigmas2_list))
+        nll_tot = np.mean(0.5*(np.log(sigmas2_tot) + (mean - amps_true)**2/sigmas2_tot))
+        print("mean NLL before postprocessing w/ syst: ", nll_syst)
+        print("mean NLL before postprocessing w/ syst+stat: ", nll_tot)
+
+        # save mean preds and unc before postprocessing
+        self.save_preds(mean, amps_true, sigmas2_list, sigmas2_stat, sigmas2_tot, 
+                        label=f'mean_raw_{data_loader.dataset.split}')
         for fn in self.transforms[::-1]:
+            #this gives access to original means before postprocessing
+            dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, 
+                                                        is_sigma=True, sigmas2=sigmas2_list) 
+            dummy_features, sigmas2_stat = fn(dummy_features, mean, rev=True, 
+                                                        is_sigma=True, sigmas2=sigmas2_stat)
+            dummy_features, sigmas2_tot = fn(dummy_features, mean, rev=True, 
+                                                        is_sigma=True, sigmas2=sigmas2_tot)
+
+            dummy_features, mean = fn(dummy_features, mean, rev=True)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
         
-        print("shape after postprocesing: ", mean.shape, sigmas2_list.shape)
-        return mean, sigmas2_list, amps_true
+        print("shape after postprocessing: ", mean.shape, sigmas2_list.shape)
+        return mean, sigmas2_list, sigmas2_stat, sigmas2_tot, amps_true
 
     def add_channels(self, features, truth):
         dims_f = features.shape

@@ -207,16 +207,16 @@ class BaseRegressor(nn.Module):
             self.logger.add_scalar("val_losses_epoch", self.val_losses_epoch[-1], self.epoch)
         return self.val_losses_epoch[-1]
  
-    def statistics(self, preds_list, sigma2s_list, amps_list):
-        print("preds list shape: ", preds_list.shape)
-        print("amps list shape: ", amps_list.shape)
-        amps = amps_list
-        preds = np.mean(preds_list, axis=1)
-        sigma_pred = np.std(preds_list, axis=1)
-        # print(sigma2s_list)
-        sigma_stoch = np.sqrt(np.mean(sigma2s_list, axis=1))
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
-    
+    def statistics(self, label='test'):
+        preds, amps, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds(label)
+        print("preds list shape: ", preds.shape)
+        print("sigmas list shape: ", sigma2s_stoch.shape)
+        print("amps list shape: ", amps.shape)
+        
+        sigma_stoch = np.sqrt(sigma2s_stoch)
+        sigma_pred = np.sqrt(sigma2s_stat)
+        sigma_tot = np.sqrt(sigma2s_tot)
+
         print('median sig stoch: ', np.median(sigma_stoch))
         print('mean sig stoch: ', np.mean(sigma_stoch))
         print('median sig pred: ', np.median(sigma_pred))
@@ -258,20 +258,52 @@ class BaseRegressor(nn.Module):
     def predict_werrors(self, ):
         pass
 
-    def plot_all(self, preds, sigma_test, truth, 
-                 preds_train, sigma_train, truth_train):
+    def plot_all(self,):
         if self.params.get('no_stoch', False):
-            sigma_test *= 0.0
-            sigma_train *= 0.0
-        plots = Plots(preds, sigma_test, truth, preds_train, 
-                      sigma_train, truth_train, self.doc, self.params)
-        plots.plot_amplitudes(preds, sigma_test, truth, preds_train, 
-                             sigma_train, truth_train)
-    
-    def save_preds(self, preds, true, sigmas, label='test'):
+            print("setting stochastic component to zero")
+            self.sigmas2_stoch_test *= 0.0
+            self.sigmas2_stoch_train *= 0.0
+        
+        preds_list, amps_list, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds('train')
+        plots_train = Plots(preds_list, amps_list, sigma2s_stoch, 
+                            sigma2s_stat, sigma2s_tot, self.doc, self.params, label='train')
+        plots_train.plot_amplitudes()
+
+        preds_list, amps_list, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds('test')
+        plots_test = Plots(preds_list, amps_list, sigma2s_stoch, 
+                            sigma2s_stat, sigma2s_tot, self.doc, self.params, label='test')
+        plots_test.plot_amplitudes()
+
+    def save_preds(self, preds, true, sigmas_stoch, sigmas_stat=None, sigmas_tot=None, label='test', store=False):
+        
         np.save(self.doc.basedir+f'/pred_{label}.npy', preds)
         np.save(self.doc.basedir+f'/amps_{label}.npy', true)
-        np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas)
+        np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas_stoch)
+        if sigmas_stat is not None:
+            np.save(self.doc.basedir+f'/sigma2s_stat_{label}.npy', sigmas_stat)
+        if sigmas_tot is not None:
+            np.save(self.doc.basedir+f'/sigma2s_tot_{label}.npy', sigmas_tot)
+
+        if store and label=='train':
+            self.pred_train = preds
+            self.true_train = true
+            self.sigmas2_stoch_train = sigmas_stoch
+            self.sigmas2_stat_train = sigmas_stat
+            self.sigmas2_tot_train = sigmas_tot
+        elif store and label=='test':
+            self.pred_test = preds
+            self.true_test = true
+            self.sigmas2_stoch_test = sigmas_stoch
+            self.sigmas2_stat_test = sigmas_stat
+            self.sigmas2_tot_test = sigmas_tot
+
+    def get_stored_preds(self, label='test'):
+        if label=='test':
+            return self.pred_test, self.true_test, self.sigmas2_stoch_test, \
+                    self.sigmas2_stat_test, self.sigmas2_tot_test
+        if label=='train':
+            return self.pred_train, self.true_train, self.sigmas2_stoch_train, \
+                    self.sigmas2_stat_train, self.sigmas2_tot_train
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""

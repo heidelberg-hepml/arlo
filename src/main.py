@@ -59,17 +59,19 @@ def main():
             model.prepare_training()
             print("INFO: Loading model: ", args.epoch)
             model.load(args.epoch)
-            preds_train, sigma2s_train, amps_train = model.predict_werrors(model.train_nos_loader)
-            preds_test, sigma2s_test, amps_test = model.predict_werrors(model.test_loader)
+            preds_train, sigma2s_stoch_train, sigmas2_stat_train, sigmas2_tot_train, amps_train =  \
+                    model.predict_werrors(model.train_nos_loader)
+            preds_test, sigma2s_stoch_test, sigmas2_stat_test, sigmas2_tot_test, amps_test =  \
+                    model.predict_werrors(model.test_loader)
+            
             print('INFO: summary statistics for training data')
-            model.statistics(preds_train, sigma2s_train)
-            print('INFO: summary statistics for test data')
-            model.statistics(preds_test, sigma2s_test)
+            model.statistics()
 
-            model.save_preds(preds_train, amps_train, sigma2s_train, label='train')
-            model.save_preds(preds_test, amps_test, sigma2s_test, label='test')
-            model.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
-                          preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
+            print('INFO: summary statistics for test data')
+            model.statistics() 
+
+            # start plotting routine
+            model.plot_all()
         else:
             amps_pred = np.load(doc.basedir+'/pred_test.npy')
             amps_true = np.load(doc.basedir+'/amps_test.npy')
