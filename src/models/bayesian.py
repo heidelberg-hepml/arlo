@@ -142,64 +142,44 @@ class Bayesian(BaseRegressor):
             layer.reset_random()
 
     @torch.inference_mode()
-    def predict_werrors(self, data_loader):
-        all_amps_mean, all_amps_sigmas2 = [], []
-        N_samp = self.params.get("n_sample", 1)
-        print(N_samp)
-        for _ in range(N_samp):  # Loop over samples
-            self.reset_random() # straightforward way to get a different random sample from the bnn
-            mean_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
-
-            all_amps_mean.append(mean_amps)
-            all_amps_sigmas2.append(sigmas2_amps)
-
-        preds = np.stack(all_amps_mean, axis=1)
-        sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
-
-        return preds, sigmas2_list, true_amps
-
-    def batch_statistics(self, data_loader, ):
+    def get_preds_sigmas(self, data_loader, ):
         """
         Calculating mean and standard deviation per batch
         """
-        # only loop for data set, loop over samples in another function
-        mean = np.array([])
-        amps_true = np.array([])
-        sigmas2_list = np.array([])
+        all_amps_mean, all_amps_sigmas2 = [], []
+        # get number of samples
+        N_samp = self.params.get("n_sample", 1)
+        for _ in range(N_samp):  # Loop over samples
+            self.reset_random() # straightforward way to get a different random sample from the bnn
+            # only loop for dataloader
+            mean = np.array([])
+            amps_true = np.array([])
+            sigmas2_list = np.array([])
 
-        for batch_id, x in enumerate(data_loader):
-            # calculate prediction similar to pred_batch function
-            features, amp_batch = self.get_inputs(x)
-        
-            # self.enable_map()
-            pred_batch = self.net(features)
-
-            if self.params.get('no_stoch', False):
-                mu = pred_batch[:,0]
-                logsigma2 = torch.ones_like(mu)
-            else:
-                mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
-
-            logsigma2 = logsigma2.clip(-20, 11)
-
-            sigmas2 = torch.exp(logsigma2)
- 
-            # amps_pred = np.append(amps_pred, pred_batch)
-            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
-            mean = np.append(mean, mu.detach().cpu().numpy())
-            sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
-        
-
-        # transform std
-        dummy_features = np.empty(1)
-        for fn in self.transforms[::-1]:
-            #this gives access to original means before postprocessing
-            dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, is_sigma=True, sigmas2=sigmas2_list)
-
-            dummy_features, mean = fn(dummy_features, mean, rev=True)
-            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-
-            # print(sigmas2_list)
-
-        return mean, sigmas2_list, amps_true
+            for batch_id, x in enumerate(data_loader):
+                # calculate prediction similar to pred_batch function
+                features, amp_batch = self.get_inputs(x)
     
+                pred_batch = self.net(features)
+
+                if self.params.get('no_stoch', False):
+                    mu = pred_batch[:,0]
+                    logsigma2 = torch.ones_like(mu)
+                else:
+                    mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+
+                logsigma2 = logsigma2.clip(-20, 11)
+                sigmas2 = torch.exp(logsigma2)
+ 
+                amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+                mean = np.append(mean, mu.detach().cpu().numpy())
+                sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
+            
+            all_amps_mean.append(mean)
+            all_amps_sigmas2.append(sigmas2_list)
+
+        mean_amps = np.stack(all_amps_mean, axis=1)
+        sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
+ 
+        print("shape of predictions: ", mean_amps.shape)
+        return mean_amps, sigmas2_list, amps_true    

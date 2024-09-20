@@ -250,20 +250,56 @@ class BaseRegressor(nn.Module):
             dummy_features, amps_pred = fn(dummy_features, amps_pred, rev=True)
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
         return amps_pred, amps_true
-    
-    def pred_batch(self, ):
-        pass
+     
+    @torch.inference_mode()
+    def predict_werrors(self, data_loader):
+        mean_amps, sigmas2_stoch, true_amps = self.get_preds_sigmas(data_loader)
+
+        # save all preds and unc before postprocessing
+        self.save_preds(mean_amps, true_amps, sigmas2_stoch, label=f'all_raw_{data_loader.dataset.split}')
+
+        # Get mean and std of the ensemble
+        sigmas2_stoch = sigmas2_stoch.mean(-1)            # shape (data, )
+        sigmas2_stat = np.var(mean_amps, -1)
+        sigmas2_tot = sigmas2_stoch + sigmas2_stat
+        mean_amps = mean_amps.mean(-1)                        
+
+        nll_syst = np.mean(0.5*(np.log(sigmas2_stoch) + (mean_amps - true_amps)**2/sigmas2_stoch))
+        nll_tot = np.mean(0.5*(np.log(sigmas2_tot) + (mean_amps - true_amps)**2/sigmas2_tot))
+        print("mean NLL before postprocessing w/ syst: ", nll_syst)
+        print("mean NLL before postprocessing w/ syst+stat: ", nll_tot)
+
+        # save mean preds and unc before postprocessing
+        self.save_preds(mean_amps, true_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, 
+                        label=f'mean_raw_{data_loader.dataset.split}')
+
+        dummy_features = np.empty(1)
+        for fn in self.transforms[::-1]:
+            #this gives access to original means before postprocessing
+            dummy_features, sigmas2_stoch = fn(dummy_features, mean_amps, rev=True, 
+                                                        is_sigma=True, sigmas2=sigmas2_stoch) 
+            dummy_features, sigmas2_stat = fn(dummy_features, mean_amps, rev=True, 
+                                                        is_sigma=True, sigmas2=sigmas2_stat)
+            dummy_features, sigmas2_tot = fn(dummy_features, mean_amps, rev=True, 
+                                                        is_sigma=True, sigmas2=sigmas2_tot)
+
+            dummy_features, mean_amps = fn(dummy_features, mean_amps, rev=True)
+            dummy_features, true_amps = fn(dummy_features, true_amps, rev=True)
+       
+        print("shape after postprocessing: ", mean_amps.shape, sigmas2_stoch.shape)
+        if self.params.get("no_stoch", False):
+            print("model was trained without heteroscedastic loss, setting sigma_syst to zero")
+            sigmas2_stoch *= 0.0
+        #save final predictions in amplitudes space
+        self.save_preds(mean_amps, true_amps, sigmas2_stoch, sigmas2_stat,
+                        sigmas2_tot, label=data_loader.dataset.split, store=True)
+        return mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps
 
     @torch.inference_mode()
-    def predict_werrors(self, ):
+    def get_preds_sigmas(self, data_loader):
         pass
 
     def plot_all(self,):
-        if self.params.get('no_stoch', False):
-            print("setting stochastic component to zero")
-            self.sigmas2_stoch_test *= 0.0
-            self.sigmas2_stoch_train *= 0.0
-        
         preds_list, amps_list, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds('train')
         plots_train = Plots(preds_list, amps_list, sigma2s_stoch, 
                             sigma2s_stat, sigma2s_tot, self.doc, self.params, label='train')

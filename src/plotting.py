@@ -57,6 +57,7 @@ class Plots:
         delta_test = (true_test/preds_test) - 1
         #delta_train = (true_train/preds_train) - 1
         t_model_test = (preds_test - true_test)/(sigma_stoch + 1e-10)
+        print(t_model_test.shape, t_model_test[:5])
         #t_model_train = (preds_train - true_train)/(sigma_stoch_train + 1e-10)
         t_pred_test = (preds_test - true_test)/(sigma_pred + 1e-10)
         #t_pred_train = (preds_train - true_train)/(sigma_pred_train + 1e-10)
@@ -124,9 +125,9 @@ class Plots:
 
             # comparison test training
             fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
-            axs.hist(t_model_test, histtype='step', bins=20, range=(-0.5, 0.5), label='test')
+            axs.hist(t_model_test, histtype='step', bins=20, range=(-3.0, 3.0), label='test')
             #axs.hist(t_model_train, histtype='step', bins=20, range=(-0.5, 0.5), label='train')
-            axs.set_yscale( 'log' )
+            #axs.set_yscale( 'log' )
 
             axs.set_xlabel( "$t_{model}$" )
             axs.set_ylabel( "number of events" )
@@ -138,9 +139,9 @@ class Plots:
             plt.close()
 
             fig, axs = plt.subplots( 1, 1, figsize=(7,5) )
-            axs.hist(t_pred_test, histtype='step', bins=20, range=(-25.,25.), label='test')
+            axs.hist(t_pred_test, histtype='step', bins=20, range=(-10.,10.), label='test')
             #axs.hist(t_pred_train, histtype='step', bins=20, range=(-25.,25.), label='train')
-            axs.set_yscale( 'log' )
+            #axs.set_yscale( 'log' )
 
             axs.set_xlabel( "$t_{pred}$" )
             axs.set_ylabel( "number of events" )
