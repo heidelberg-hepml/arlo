@@ -136,7 +136,7 @@ class BaseRegressor(nn.Module):
         n_epochs = self.params.get('n_epochs', 100)
 
         best_val_loss = 1e8
-
+        best_epoch = None
         t_0 = time.time()
         for epoch in range(n_epochs):
             self.epoch = epoch
