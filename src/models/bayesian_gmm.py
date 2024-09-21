@@ -209,6 +209,7 @@ class GaussianMixtureBNN(Bayesian):
 
     def gmm_mode(self, alphas: Tensor, mus: Tensor, logsigma2s: Tensor) -> Tensor:
 
+        # looks complicated but built-in torch does not allow that
         # select range to check for maxima
         x_min = 0.9 * torch.min(mus, dim=-1)[0].cpu().detach().numpy()
         x_max = 1.1 * torch.max(mus, dim=-1)[0].cpu().detach().numpy()
