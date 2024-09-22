@@ -136,7 +136,7 @@ class BaseRegressor(nn.Module):
         n_epochs = self.params.get('n_epochs', 100)
 
         best_val_loss = 1e8
-
+        best_epoch = None
         t_0 = time.time()
         for epoch in range(n_epochs):
             self.epoch = epoch
@@ -173,7 +173,7 @@ class BaseRegressor(nn.Module):
             preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
             print('preds_test: ', preds_test.shape)
             self.statistics(preds_test, sigma2s_test, amps_test)
-            self.cut_data(preds_test, sigma2s_test, amps_test)
+            # self.cut_data(preds_test, sigma2s_test, amps_test)
             # preds, amps = self.predict()
             print("saving true and predicted test amplitudes in pred_amps.npy")
             self.save_preds(preds_test, amps_test, sigma2s_test, label='test')
@@ -208,30 +208,23 @@ class BaseRegressor(nn.Module):
         return self.val_losses_epoch[-1]
  
     def statistics(self, label='test'):
-        preds, amps, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds(label)
+        preds, amps, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds(label)
         print("preds list shape: ", preds.shape)
-        print("sigmas list shape: ", sigma2s_stoch.shape)
+        print("sigmas list shape: ", sigma2s_syst.shape)
         print("amps list shape: ", amps.shape)
         
-        sigma_stoch = np.sqrt(sigma2s_stoch)
-        sigma_pred = np.sqrt(sigma2s_stat)
+        sigma_syst = np.sqrt(sigma2s_syst)
+        sigma_stat = np.sqrt(sigma2s_stat)
         sigma_tot = np.sqrt(sigma2s_tot)
 
-        print('median sig stoch: ', np.median(sigma_stoch))
-        print('mean sig stoch: ', np.mean(sigma_stoch))
-        print('median sig pred: ', np.median(sigma_pred))
-        print('mean sig pred: ', np.mean(sigma_pred))
+        print('median sig syst: ', np.median(sigma_syst))
+        print('median sig stat: ', np.median(sigma_stat))
         print('median sig tot: ', np.median(sigma_tot))
-        print('mean sig tot: ', np.mean(sigma_tot))
         print('median preds: ', np.median(preds))
-        print('mean preds: ', np.mean(preds))
         print('relative uncertainties: ')
-        print('median sig stoch / amps: ', np.median(sigma_stoch/preds))
-        print('mean sig stoch / amps: ', np.mean(sigma_stoch/preds))
-        print('median sig pred / amps: ', np.median(sigma_pred/preds))
-        print('mean sig pred / amps: ', np.mean(sigma_pred/preds))
+        print('median sig syst / amps: ', np.median(sigma_syst/preds))
+        print('median sig stat / amps: ', np.median(sigma_stat/preds))
         print('median sig tot / amps: ', np.median(sigma_tot/preds))
-        print('mean sig tot / amps: ', np.mean(sigma_tot/preds))
 
  
     @torch.inference_mode()
@@ -300,21 +293,21 @@ class BaseRegressor(nn.Module):
         pass
 
     def plot_all(self,):
-        preds_list, amps_list, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds('train')
-        plots_train = Plots(preds_list, amps_list, sigma2s_stoch, 
+        preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds('train')
+        plots_train = Plots(preds_list, amps_list, sigma2s_syst, 
                             sigma2s_stat, sigma2s_tot, self.doc, self.params, label='train')
         plots_train.plot_amplitudes()
 
-        preds_list, amps_list, sigma2s_stoch, sigma2s_stat, sigma2s_tot = self.get_stored_preds('test')
-        plots_test = Plots(preds_list, amps_list, sigma2s_stoch, 
+        preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds('test')
+        plots_test = Plots(preds_list, amps_list, sigma2s_syst, 
                             sigma2s_stat, sigma2s_tot, self.doc, self.params, label='test')
         plots_test.plot_amplitudes()
 
-    def save_preds(self, preds, true, sigmas_stoch, sigmas_stat=None, sigmas_tot=None, label='test', store=False):
+    def save_preds(self, preds, true, sigmas_syst, sigmas_stat=None, sigmas_tot=None, label='test', store=False):
         
         np.save(self.doc.basedir+f'/pred_{label}.npy', preds)
         np.save(self.doc.basedir+f'/amps_{label}.npy', true)
-        np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas_stoch)
+        np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas_syst)
         if sigmas_stat is not None:
             np.save(self.doc.basedir+f'/sigma2s_stat_{label}.npy', sigmas_stat)
         if sigmas_tot is not None:
@@ -323,13 +316,13 @@ class BaseRegressor(nn.Module):
         if store and label=='train':
             self.pred_train = preds
             self.true_train = true
-            self.sigmas2_stoch_train = sigmas_stoch
+            self.sigmas2_stoch_train = sigmas_syst
             self.sigmas2_stat_train = sigmas_stat
             self.sigmas2_tot_train = sigmas_tot
         elif store and label=='test':
             self.pred_test = preds
             self.true_test = true
-            self.sigmas2_stoch_test = sigmas_stoch
+            self.sigmas2_stoch_test = sigmas_syst
             self.sigmas2_stat_test = sigmas_stat
             self.sigmas2_tot_test = sigmas_tot
 
@@ -383,25 +376,18 @@ class BaseRegressor(nn.Module):
         amps_cut = amps_sorted[:cutoff_index]
         preds_list_cut = preds_list_sorted[:cutoff_index]
 
-        sigma_pred = np.std(preds_list_cut, axis=1)
-        sigma_stoch = np.sqrt(sigma2s_cut)
-        sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
+        sigma_stat = np.std(preds_list_cut, axis=1)
+        sigma_syst = np.sqrt(sigma2s_cut)
+        sigma_tot = np.sqrt(sigma_stat**2 + sigma_syst**2)
 
 
         print("cut-off values with a cut-off after", cut_off, "%.")
         print(len(preds_cut))
-        print('median sig stoch: ', np.median(sigma_stoch))
-        print('mean sig stoch: ', np.mean(sigma_stoch))
-        print('median sig pred: ', np.median(sigma_pred))
-        print('mean sig pred: ', np.mean(sigma_pred))
-        print('median sig tot: ', np.median(sigma_tot))
+        print('mean sig syst: ', np.mean(sigma_syst))
+        print('mean sig stat: ', np.mean(sigma_stat))
         print('mean sig tot: ', np.mean(sigma_tot))
-        print('median preds: ', np.median(preds_cut))
-        print('mean preds: ', np.median(preds_cut))
+        print('mean preds: ', np.mean(preds_cut))
         print('relative uncertainties: ')
-        print('median sig stoch / amps: ', np.median(sigma_stoch/preds_cut))
-        print('mean sig stoch / amps: ', np.mean(sigma_stoch/preds_cut))
-        print('median sig pred / amps: ', np.median(sigma_pred/preds_cut))
-        print('mean sig pred / amps: ', np.mean(sigma_pred/preds_cut))
-        print('median sig tot / amps: ', np.median(sigma_tot/preds_cut))
+        print('mean sig syst / amps: ', np.mean(sigma_syst/preds_cut))
+        print('mean sig stat / amps: ', np.mean(sigma_stat/preds_cut))
         print('mean sig tot / amps: ', np.mean(sigma_tot/preds_cut))
