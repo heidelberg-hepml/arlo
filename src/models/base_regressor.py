@@ -170,23 +170,20 @@ class BaseRegressor(nn.Module):
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
             # TODO switch between pred types using a param?
-            preds_test, sigma2s_test, amps_test = self.predict_werrors(self.test_loader)
+            preds_test, sigma2s_syst_test, sigmas2_stat_test, sigmas2_tot_test, amps_test =  \
+                    self.predict_werrors(self.test_loader)
             print('preds_test: ', preds_test.shape)
-            self.statistics(preds_test, sigma2s_test, amps_test)
+            self.statistics()
             # self.cut_data(preds_test, sigma2s_test, amps_test)
-            # preds, amps = self.predict()
-            print("saving true and predicted test amplitudes in pred_amps.npy")
-            self.save_preds(preds_test, amps_test, sigma2s_test, label='test')
 
             print("predicting: start prediction for the training dataset")
-            # predict for the training dataset
-            preds_train, sigma2s_train, amps_train = self.predict_werrors(self.train_nos_loader)
-            print('preds_train: ', preds_train.shape)
-            self.statistics(preds_train, sigma2s_train, amps_train)
-            self.save_preds(preds_train, amps_train, sigma2s_train, label='train')
+            preds_train, sigma2s_syst_train, sigmas2_stat_train, sigmas2_tot_train, amps_train =  \
+                    self.predict_werrors(self.train_nos_loader)
 
-            self.plot_all(preds=preds_test, sigma_test=sigma2s_test, truth=amps_test,
-                          preds_train=preds_train, sigma_train=sigma2s_train, truth_train=amps_train) # looking at test and train dl
+            print('preds_train: ', preds_train.shape)
+            self.statistics()
+
+            self.plot_all()
 
     def train_one_epoch(self):
         pass
@@ -304,7 +301,9 @@ class BaseRegressor(nn.Module):
         plots_test.plot_amplitudes()
 
     def save_preds(self, preds, true, sigmas_syst, sigmas_stat=None, sigmas_tot=None, label='test', store=False):
-        
+        """
+        Save predictions in a numpy file
+        """
         np.save(self.doc.basedir+f'/pred_{label}.npy', preds)
         np.save(self.doc.basedir+f'/amps_{label}.npy', true)
         np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas_syst)
@@ -320,6 +319,29 @@ class BaseRegressor(nn.Module):
             self.sigmas2_stat_train = sigmas_stat
             self.sigmas2_tot_train = sigmas_tot
         elif store and label=='test':
+            self.pred_test = preds
+            self.true_test = true
+            self.sigmas2_stoch_test = sigmas_syst
+            self.sigmas2_stat_test = sigmas_stat
+            self.sigmas2_tot_test = sigmas_tot
+    
+    def load_preds(self, label='test'):
+        """
+        Load saved predictions
+        """
+        preds = np.load(self.doc.basedir+f'/pred_{label}.npy')
+        true = np.load(self.doc.basedir+f'/amps_{label}.npy')
+        sigmas_syst = np.load(self.doc.basedir+f'/sigma2s_{label}.npy')
+        sigmas_stat = np.load(self.doc.basedir+f'/sigma2s_stat_{label}.npy')
+        sigmas_tot = np.load(self.doc.basedir+f'/sigma2s_tot_{label}.npy')
+
+        if label=='train':
+            self.pred_train = preds
+            self.true_train = true
+            self.sigmas2_stoch_train = sigmas_syst
+            self.sigmas2_stat_train = sigmas_stat
+            self.sigmas2_tot_train = sigmas_tot
+        elif label=='test':
             self.pred_test = preds
             self.true_test = true
             self.sigmas2_stoch_test = sigmas_syst
