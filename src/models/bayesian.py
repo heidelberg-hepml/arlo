@@ -1,6 +1,7 @@
 import math
 import numpy as np
 import torch
+from torch import Tensor
 import torch.nn as nn
 
 from models.base_regressor import BaseRegressor
@@ -125,7 +126,7 @@ class Bayesian(BaseRegressor):
     def import_random_state(self, state):
         [layer.import_random_state(s) for layer, s in zip(self.bayesian_layers, state)]
 
-    def get_kl(self):
+    def get_kl(self) -> Tensor:
         return sum(layer.KL() for layer in self.bayesian_layers)
 
     def enable_map(self):
