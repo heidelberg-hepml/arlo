@@ -179,7 +179,7 @@ class Bayesian(BaseRegressor):
             all_amps_sigmas2.append(sigmas2_list)
 
         mean_amps = np.stack(all_amps_mean, axis=1)
-        sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
+        sigmas2_syst = np.stack(all_amps_sigmas2, axis=1)
  
         print("shape of predictions: ", mean_amps.shape)
-        return mean_amps, sigmas2_list, amps_true    
+        return mean_amps, sigmas2_syst, amps_true    
