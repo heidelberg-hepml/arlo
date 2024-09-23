@@ -83,7 +83,7 @@ class RepulsiveEnsemble(BaseRegressor):
             mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
         reco = (mu - truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant
         # repulsive term
         k = self.kernel(amp_loss, amp_loss.detach(), sigma=self.h)
         
@@ -113,11 +113,7 @@ class RepulsiveEnsemble(BaseRegressor):
         return pred.cpu().numpy(), amps.cpu().numpy()
 
     @torch.inference_mode()
-    def predict_werrors(self, data_loader):
-        mean_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
-        return mean_amps, sigmas2_amps, true_amps
-
-    def batch_statistics(self, data_loader):
+    def get_preds_sigmas(self, data_loader):
         mean = np.empty((0, self.channels))
         amps_true = np.array([])
         sigmas2_list = np.empty((0, self.channels))
@@ -139,24 +135,9 @@ class RepulsiveEnsemble(BaseRegressor):
             mean = np.append(mean, mu.detach().cpu().numpy().T, axis=0)
             sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy().T, axis=0)
 
-        dummy_features = np.empty(1)
-
         print("shape of predictions: ", mean.shape)
-        for ch_id, channel in enumerate(range(self.channels)):
-            for fn in self.transforms[::-1]:
-                #this gives access to original means before postprocessing
-                dummy_features, sigmas2_list[:,ch_id] = fn(dummy_features, mean[:,ch_id], rev=True, 
-                                                           is_sigma=True, sigmas2=sigmas2_list[:,ch_id])
-
-                dummy_features, mean[:,ch_id] = fn(dummy_features, mean[:,ch_id], rev=True)
-
-        #separately transform true amps
-        for fn in self.transforms[::-1]:
-            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-        
-        print("shape after postprocesing: ", mean.shape, sigmas2_list.shape)
         return mean, sigmas2_list, amps_true
-
+    
     def add_channels(self, features, truth):
         dims_f = features.shape
         dims_a = truth.shape

@@ -73,7 +73,8 @@ class MLP(BaseRegressor):
             mu, logsigma2 = pred[:,0], pred[:,1]
         logsigma2 = logsigma2.clamp(-20, 11)
         reco = (mu-truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi)  # constant
+
         loss = torch.mean(amp_loss)
 
         d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
@@ -93,44 +94,27 @@ class MLP(BaseRegressor):
         return pred.cpu().numpy(), amps.cpu().numpy()
 
     @torch.inference_mode()
-    def predict_werrors(self, data_loader):
+    def get_preds_sigmas(self, data_loader):
         mean = np.array([])
         amps_true = np.array([])
         sigmas2_list = np.array([])
-
         for batch_id, x in enumerate(data_loader):
-            # calculate prediction similar to pred_batch function
-            features, amp_batch = self.get_inputs(x)
-        
-            # self.enable_map()
-            pred_batch = self.net(features)
+            features, truth = self.get_inputs(x)
 
+            pred = self.net(features)
             if self.params.get('no_stoch', False):
-                mu = pred_batch[:,0]
+                mu = pred[:,0]
                 logsigma2 = torch.ones_like(mu)
             else:
-                mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
-
+                mu, logsigma2 = pred[:,0], pred[:,1]
+            
             logsigma2 = logsigma2.clip(-20, 11)
-
             sigmas2 = torch.exp(logsigma2)
- 
-            # amps_pred = np.append(amps_pred, pred_batch)
-            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+            
+            amps_true = np.append(amps_true, truth.detach().cpu().numpy())
             mean = np.append(mean, mu.detach().cpu().numpy())
             sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
-        
 
-        # transform std
-        dummy_features = np.empty(1)
-        for fn in self.transforms[::-1]:
-            #this gives access to original means before postprocessing
-            dummy_features, sigmas2_list = fn(dummy_features, mean, rev=True, is_sigma=True, sigmas2=sigmas2_list)
-
-            dummy_features, mean = fn(dummy_features, mean, rev=True)
-            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-
-            # print(sigmas2_list)
-
+        print("shape of predictions: ", mean.shape)
         return mean.reshape(-1, 1), sigmas2_list.reshape(-1, 1), amps_true
-
+ 

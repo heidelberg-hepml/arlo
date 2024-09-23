@@ -120,72 +120,54 @@ class GaussianMixtureBNN(Bayesian):
         return torch.cat((y, alphas), axis=1)
 
     @torch.inference_mode()
-    def predict_werrors(self, data_loader):
-        all_amps_mean = []
-        all_amps_modes = []
-        all_amps_sigmas2 = []
-        N_samp = self.params.get("n_sample", 1)
-        print(N_samp)
-        for _ in range(N_samp):  # Loop over samples
-            self.reset_random()  # straightforward way to get a different random sample from the bnn
-            mean_amps, mode_amps, sigmas2_amps, true_amps = self.batch_statistics(data_loader)
-
-            all_amps_mean.append(mean_amps)
-            all_amps_modes.append(mode_amps)
-            all_amps_sigmas2.append(sigmas2_amps)
-
-        preds = np.stack(all_amps_mean, axis=1)
-        pred_modes = np.stack(all_amps_modes, axis=1)
-        sigmas2_list = np.stack(all_amps_sigmas2, axis=1)
-
-        if self.use_modes:
-            return pred_modes, sigmas2_list, true_amps
-        
-        return preds, sigmas2_list, true_amps
-
-    def batch_statistics(self, data_loader):
+    def get_preds_sigmas(self, data_loader, ):
         """
         Calculating mean and standard deviation per batch
         """
-        # only loop for data set, loop over samples in another function
-        means = np.array([])
-        modes = np.array([])
-        amps_true = np.array([])
-        sigmas2_list = np.array([])
+        all_amps_mean, all_amps_modes, all_amps_sigmas2 = [], [], []
+        # get number of samples
+        N_samp = self.params.get("n_sample", 1)
+        for _ in range(N_samp):  # Loop over samples
+            self.reset_random() # straightforward way to get a different random sample from the bnn
+            # only loop for dataloader
+            means = np.array([])
+            modes = np.array([])
+            amps_true = np.array([])
+            sigmas2_list = np.array([])
 
-        for batch_id, x in enumerate(data_loader):
-            # calculate prediction similar to pred_batch function
-            features, amp_batch = self.get_inputs(x)
+            for batch_id, x in enumerate(data_loader):
+                # calculate prediction similar to pred_batch function
+                features, amp_batch = self.get_inputs(x)
 
-            # self.enable_map()
-            pred_batch = self.normalized_net(features)
+                pred_batch = self.normalized_net(features)
 
-            mus = pred_batch[:, 0 : self.num_mixtures]
-            logsigma2s = pred_batch[:, 1 * self.num_mixtures : 2 * self.num_mixtures]
-            sigma2s = logsigma2s.clamp(-20, 11).exp()
-            alphas = pred_batch[:, 2 * self.num_mixtures :]
+                mus = pred_batch[:, 0 : self.num_mixtures]
+                logsigma2s = pred_batch[:, 1 * self.num_mixtures : 2 * self.num_mixtures]
+                sigma2s = logsigma2s.clamp(-20, 11).exp()
+                alphas = pred_batch[:, 2 * self.num_mixtures :]
 
-            mean_gmm = self.gmm_mean(alphas, mus)
-            sigma2s_gmm = self.gmm_sigmas2(alphas, mus, sigma2s)
-            mode_gmm = self.gmm_mode(alphas, mus, logsigma2s)
+                mean_gmm = self.gmm_mean(alphas, mus)
+                sigma2s_gmm = self.gmm_sigmas2(alphas, mus, sigma2s)
+                mode_gmm = self.gmm_mode(alphas, mus, logsigma2s)
 
-            amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
-            means = np.append(means, mean_gmm.detach().cpu().numpy())
-            modes = np.append(modes, mode_gmm.detach().cpu().numpy())
-            sigmas2_list = np.append(sigmas2_list, sigma2s_gmm.detach().cpu().numpy())
+                amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
+                means = np.append(means, mean_gmm.detach().cpu().numpy())
+                modes = np.append(modes, mode_gmm.detach().cpu().numpy())
+                sigmas2_list = np.append(sigmas2_list, sigma2s_gmm.detach().cpu().numpy())
 
-        # transform std
-        dummy_features = np.empty(1)
-        for fn in self.transforms[::-1]:
-            # this gives access to original means before postprocessing
-            dummy_features, sigmas2_list = fn(
-                dummy_features, means, rev=True, is_sigma=True, sigmas2=sigmas2_list
-            )
-            dummy_features, means = fn(dummy_features, means, rev=True)
-            dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
-            dummy_features, modes = fn(dummy_features, modes, rev=True)
+            all_amps_mean.append(means)
+            all_amps_modes.append(modes)
+            all_amps_sigmas2.append(sigmas2_list)
 
-        return means, modes, sigmas2_list, amps_true
+        preds = np.stack(all_amps_mean, axis=1)
+        pred_modes = np.stack(all_amps_modes, axis=1)
+        sigmas2_syst = np.stack(all_amps_sigmas2, axis=1)
+
+        print("shape of predictions: ", preds.shape)
+        if self.use_modes:
+            return pred_modes, sigmas2_syst, amps_true
+        else:
+            return preds, sigmas2_syst, amps_true  
 
     def gmm_mean(self, alphas: Tensor, mus: Tensor) -> Tensor:
         # mean of Gaussian mixture distribution is given by

@@ -46,7 +46,7 @@ class ARLODataset(Dataset):
 
         self.data = np.load(numpy_file)
         self.features, self.amps = self.data[:,:-1], self.data[:, -1:]
-        
+        self.split = split
         self.transform = transform
         if self.transform:
             for fn in self.transform:
