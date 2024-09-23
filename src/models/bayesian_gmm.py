@@ -85,7 +85,6 @@ class GaussianMixtureBNN(Bayesian):
     def neg_log_likelihood(self, x: Tensor, targets: Tensor):
 
         # compute output of BNN
-        targets_reshaped = targets
         outputs = self.normalized_net(x)  # feed data through network
 
         mus = outputs[:, 0 : self.num_mixtures]
@@ -93,7 +92,7 @@ class GaussianMixtureBNN(Bayesian):
         alphas = outputs[:, 2 * self.num_mixtures :]
 
         neg_log_likelihood = -self.log_likelihood(
-            targets_reshaped, mus, log_sigma2s, alphas
+            targets, mus, log_sigma2s, alphas
         )
         return torch.mean(neg_log_likelihood)  # average over batch of data
 
@@ -113,8 +112,9 @@ class GaussianMixtureBNN(Bayesian):
         return loss, d_result
 
     def normalized_net(self, x: Tensor) -> Tensor:
-        y = self.net(x)  # feed amplitudes features through network
+        y = self.net(x)
         alphas = y[:, 2 * self.num_mixtures :]  # mixture weights
+        alphas = alphas.clamp(-20, 11) # avoid NaNs and overflows in training.
         alphas = nn.Softmax(dim=-1)(alphas)  # normalize mixture weights
         y = y[:, 0 * self.num_mixtures : 2 * self.num_mixtures]
         return torch.cat((y, alphas), axis=1)

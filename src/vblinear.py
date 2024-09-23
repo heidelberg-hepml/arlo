@@ -53,19 +53,21 @@ class VBLinear(nn.Module):
             # an estimate of the gradient with smaller variance.
             # https://arxiv.org/pdf/1506.02557.pdf
             mu_out = F.linear(input, self.mu_w, self.bias)
-            s2_w = self.logsig2_w.exp()
-            var_out = F.linear(input.pow(2), s2_w) + 1e-8
+            logsig2_w = self.logsig2_w.clamp(-20, 11)
+            s2_w = logsig2_w.exp()
+            var_out = F.linear(input.pow(2), s2_w)# + 1e-8
             return mu_out + var_out.sqrt() * torch.randn_like(mu_out)
 
         else:
             if self.map:
                 return F.linear(input, self.mu_w, self.bias)
 
+            logsig2_w = self.logsig2_w.clamp(-20, 11)
             if self.random is None:
-                self.random = torch.randn_like(self.logsig2_w)
-            s2_w = self.logsig2_w.exp()
+                self.random = torch.randn_like(self.mu_w)
+            s2_w = logsig2_w.exp()
             weight = self.mu_w + s2_w.sqrt() * self.random
-            return F.linear(input, weight, self.bias) + 1e-8
+            return F.linear(input, weight, self.bias)# + 1e-8
 
     def __repr__(self):
         return f"{self.__class__.__name__} ({self.n_in}) -> ({self.n_out})"
