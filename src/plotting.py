@@ -11,42 +11,32 @@ plt.rc("text", usetex=True)
 colors = ["#0000cc", "#b40000"]
 
 class Plots:
-    def __init__(self, preds, truth, sigmas2_stoch, sigmas2_stat,
-                 sigmas2_tot, doc, params, label):
+    def __init__(self, preds, truth, sigma2s_syst, sigma2s_stat,
+                 sigma2s_tot, doc, params):
         self.true_amps = truth
         self.pred_amps = preds
-        self.sigmas2_stoch = sigmas2_stoch
-        self.sigmas2_stat = sigmas2_stat
-        self.sigmas2_tot = sigmas2_tot
+        self.sigmas_syst = np.sqrt(sigma2s_syst)
+        self.sigmas_stat = np.sqrt(sigma2s_stat)
+        self.sigmas_tot = np.sqrt(sigma2s_tot)
+        self.n_rep = self.params.get("plot_n_reps", 50)
         self.doc = doc
         self.params = params
-        self.label = label
 
     def plot_amplitudes(self,):
-        preds_test = self.pred_amps
-        true_test = self.true_amps
-        sigma_pred = np.sqrt(self.sigmas2_stat)
-        sigma_stoch = np.sqrt(self.sigmas2_stoch)
-        sigma_tot = np.sqrt(self.sigmas2_tot)
-        #preds_test = np.mean(preds, axis=1)
-        #sigma_pred = np.std(preds, axis=1)
-        #sigma_stoch = np.sqrt(np.mean(sig_test, axis=1))
-        #sigma_tot = np.sqrt(sigma_pred**2 + sigma_stoch**2)
-        #true_test = np.mean(truth, axis=1)
-
-        #preds_train = np.mean(preds_training, axis=1)
-        #sigma_pred_train = np.std(preds_training, axis=1)
-        #sigma_stoch_train = np.sqrt(np.mean(sig_training, axis=1))
-        #sigma_tot_train = np.sqrt(sigma_pred_train**2 + sigma_stoch_train**2)
-        #true_train = np.mean(truth_training, axis=1)
-
         bins=np.logspace(-9, -3, 21)
-        # values = np.array([])
-        values, true_test_bin =[], []
+        values, true_test_bin = [], []
+        pred_reps =[]
+        for _ in range(self.n_rep):
+            error = np.random.normal(loc=0.0, scale=self.sigmas_tot, size=self.pred_amps.shape)
+            data_rep = error + self.pred_amps
+            pred_reps.append(data_rep)
+        pred_reps = np.stack(pred_reps, 0)
+        print("shape of data w/ replicas: ", pred_reps.shape)
 
-        #for i in range(preds.shape[1]):
-        hist, bin_edges = np.histogram(preds_test, bins=bins)
-        #    values.append(hist)
+        # get hist values
+        for i in range(pred_reps.shape[1]):
+            hist, bin_edges = np.histogram(pred_reps[i], bins=bins)
+            values.append(hist)
         bin_center = (bin_edges[:-1] + bin_edges[1:]) / 2
         #values = np.stack(values, axis=1)
         mean_hist = hist
@@ -54,13 +44,10 @@ class Plots:
         #std_hist = np.std(values, axis=1)
         true_hist_test, bin_edges = np.histogram(true_test, bins=bins)
 
-        delta_test = (true_test/preds_test) - 1
-        #delta_train = (true_train/preds_train) - 1
-        t_model_test = (preds_test - true_test)/(sigma_stoch + 1e-10)
-        print(t_model_test.shape, t_model_test[:5])
-        #t_model_train = (preds_train - true_train)/(sigma_stoch_train + 1e-10)
-        t_pred_test = (preds_test - true_test)/(sigma_pred + 1e-10)
-        #t_pred_train = (preds_train - true_train)/(sigma_pred_train + 1e-10)
+        delta = (true_test/preds_test) - 1
+        t_syst = (self.pred_amps - true_test)/(self.sigma_syst + 1e-10)
+        t_stat = (self.pred_amps - true_test)/(self.sigma_stat + 1e-10)
+        t_tot = (self.pred_amps - true_test)/(self.sigma_tot + 1e-10)
         
         with PdfPages(self.doc.basedir+f'/hist_{self.label}_amps.pdf') as pdf:
         

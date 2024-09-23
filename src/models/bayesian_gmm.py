@@ -72,6 +72,7 @@ class GaussianMixtureBNN(Bayesian):
         ) + 0.5 * log_sigma2s
         neg_log_gauss += 0.5 * np.log(2.0 * np.pi)  # constant
 
+        print(mus.shape, x.shape, neg_log_gauss.shape)
         # log_prob_components = -neg_log_gauss_i + log(alpha_i)
         #                     = log(Gauss(mu_i, sigma_i)) + log(alpha_i)
         log_likelihood_components = -neg_log_gauss + torch.log(alphas)
@@ -85,7 +86,7 @@ class GaussianMixtureBNN(Bayesian):
     def neg_log_likelihood(self, x: Tensor, targets: Tensor):
 
         # compute output of BNN
-        targets_reshaped = targets[:, None]
+        targets_reshaped = targets
         outputs = self.normalized_net(x)  # feed data through network
 
         mus = outputs[:, 0 : self.num_mixtures]
@@ -113,7 +114,7 @@ class GaussianMixtureBNN(Bayesian):
         return loss, d_result
 
     def normalized_net(self, x: Tensor) -> Tensor:
-        y = self.net(x)  # feed topo-cluster features through network
+        y = self.net(x)  # feed amplitudes features through network
         alphas = y[:, 2 * self.num_mixtures :]  # mixture weights
         alphas = nn.Softmax(dim=-1)(alphas)  # normalize mixture weights
         y = y[:, 0 * self.num_mixtures : 2 * self.num_mixtures]
