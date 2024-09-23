@@ -72,7 +72,6 @@ class GaussianMixtureBNN(Bayesian):
         ) + 0.5 * log_sigma2s
         neg_log_gauss += 0.5 * np.log(2.0 * np.pi)  # constant
 
-        print(mus.shape, x.shape, neg_log_gauss.shape)
         # log_prob_components = -neg_log_gauss_i + log(alpha_i)
         #                     = log(Gauss(mu_i, sigma_i)) + log(alpha_i)
         log_likelihood_components = -neg_log_gauss + torch.log(alphas)

@@ -83,7 +83,7 @@ class RepulsiveEnsemble(BaseRegressor):
             mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
         reco = (mu - truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant
         # repulsive term
         k = self.kernel(amp_loss, amp_loss.detach(), sigma=self.h)
         

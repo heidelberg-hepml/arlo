@@ -73,7 +73,8 @@ class MLP(BaseRegressor):
             mu, logsigma2 = pred[:,0], pred[:,1]
         logsigma2 = logsigma2.clamp(-20, 11)
         reco = (mu-truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2)
+        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi)  # constant
+
         loss = torch.mean(amp_loss)
 
         d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
