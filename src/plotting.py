@@ -12,7 +12,7 @@ colors = ["#0000cc", "#b40000"]
 
 class Plots:
     def __init__(self, preds, truth, sigma2s_syst, sigma2s_stat,
-                 sigma2s_tot, doc, params, label='test'):
+                 sigma2s_tot, nll_tot, doc, params, label='test'):
         self.doc = doc
         self.params = params
         self.label = label
@@ -21,7 +21,12 @@ class Plots:
         self.sigmas_syst = np.sqrt(sigma2s_syst)
         self.sigmas_stat = np.sqrt(sigma2s_stat)
         self.sigmas_tot = np.sqrt(sigma2s_tot)
+        self.nll_tot = nll_tot
         self.n_rep = self.params.get("plot_n_reps", 50)
+
+        # print useful latex line with all the quantities
+        print(r' & NLL & mean & $\ssy$ & $\sst$ & $\stot$ \\')
+        print(f' & \\num{{{nll_tot.mean():.3g}}} & \\num{{{np.median(self.pred_amps):.3g}}} & \\num{{{np.median(self.sigmas_syst):.3g}}} & \\num{{{np.median(self.sigmas_stat):.3g}}} & \\num{{{np.median(self.sigmas_tot):.3g}}} \\\\')
 
     def plot_amplitudes(self,):
         bins=np.logspace(-9, -3, 21)

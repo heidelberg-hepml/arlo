@@ -205,7 +205,7 @@ class BaseRegressor(nn.Module):
         return self.val_losses_epoch[-1]
  
     def statistics(self, label='test'):
-        preds, amps, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds(label)
+        preds, amps, sigma2s_syst, sigma2s_stat, sigma2s_tot, nll_tot = self.get_stored_preds(label)
         print("preds list shape: ", preds.shape)
         print("sigmas list shape: ", sigma2s_syst.shape)
         print("amps list shape: ", amps.shape)
@@ -254,10 +254,10 @@ class BaseRegressor(nn.Module):
         sigmas2_tot = sigmas2_stoch + sigmas2_stat
         mean_amps = mean_amps.mean(-1)                        
 
-        nll_syst = np.mean(0.5*(np.log(sigmas2_stoch) + (mean_amps - true_amps)**2/sigmas2_stoch))
-        nll_tot = np.mean(0.5*(np.log(sigmas2_tot) + (mean_amps - true_amps)**2/sigmas2_tot))
-        print("mean NLL before postprocessing w/ syst: ", nll_syst)
-        print("mean NLL before postprocessing w/ syst+stat: ", nll_tot)
+        nll_syst = 0.5*(np.log(sigmas2_stoch) + (mean_amps - true_amps)**2/sigmas2_stoch)
+        nll_tot = 0.5*(np.log(sigmas2_tot) + (mean_amps - true_amps)**2/sigmas2_tot)
+        print("mean NLL before postprocessing w/ syst: ", np.mean(nll_syst))
+        print("mean NLL before postprocessing w/ syst+stat: ", np.mean(nll_tot))
 
         # save mean preds and unc before postprocessing
         self.save_preds(mean_amps, true_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, 
@@ -281,7 +281,7 @@ class BaseRegressor(nn.Module):
             print("model was trained without heteroscedastic loss, setting sigma_syst to zero")
             sigmas2_stoch *= 0.0
         #save final predictions in amplitudes space
-        self.save_preds(mean_amps, true_amps, sigmas2_stoch, sigmas2_stat,
+        self.save_preds(mean_amps, true_amps, sigmas2_stoch, nll_tot, sigmas2_stat,
                         sigmas2_tot, label=data_loader.dataset.split, store=True)
         return mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps
 
@@ -290,23 +290,25 @@ class BaseRegressor(nn.Module):
         pass
 
     def plot_all(self,):
-        preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds('train')
-        plots_train = Plots(preds_list, amps_list, sigma2s_syst, 
-                            sigma2s_stat, sigma2s_tot, self.doc, self.params, label='train')
+        preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot, nll_tot = self.get_stored_preds('train')
+        plots_train = Plots(preds_list, amps_list, sigma2s_syst, sigma2s_stat, 
+                            sigma2s_tot, nll_tot, self.doc, self.params, label='train')
         plots_train.plot_amplitudes()
 
-        preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds('test')
-        plots_test = Plots(preds_list, amps_list, sigma2s_syst, 
-                            sigma2s_stat, sigma2s_tot, self.doc, self.params, label='test')
+        preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot, nll_tot = self.get_stored_preds('test')
+        plots_test = Plots(preds_list, amps_list, sigma2s_syst, sigma2s_stat, 
+                           sigma2s_tot, nll_tot, self.doc, self.params, label='test')
         plots_test.plot_amplitudes()
 
-    def save_preds(self, preds, true, sigmas_syst, sigmas_stat=None, sigmas_tot=None, label='test', store=False):
+    def save_preds(self, preds, true, sigmas_syst, nll_tot=None, sigmas_stat=None, sigmas_tot=None, label='test', store=False):
         """
         Save predictions in a numpy file
         """
         np.save(self.doc.basedir+f'/pred_{label}.npy', preds)
         np.save(self.doc.basedir+f'/amps_{label}.npy', true)
         np.save(self.doc.basedir+f'/sigma2s_{label}.npy', sigmas_syst)
+        if nll_tot is not None:
+            np.save(self.doc.basedir+f'/nll_tot_{label}.npy', nll_tot)
         if sigmas_stat is not None:
             np.save(self.doc.basedir+f'/sigma2s_stat_{label}.npy', sigmas_stat)
         if sigmas_tot is not None:
@@ -318,12 +320,14 @@ class BaseRegressor(nn.Module):
             self.sigmas2_stoch_train = sigmas_syst
             self.sigmas2_stat_train = sigmas_stat
             self.sigmas2_tot_train = sigmas_tot
+            self.nll_tot_train = nll_tot
         elif store and label=='test':
             self.pred_test = preds
             self.true_test = true
             self.sigmas2_stoch_test = sigmas_syst
             self.sigmas2_stat_test = sigmas_stat
             self.sigmas2_tot_test = sigmas_tot
+            self.nll_tot_test = nll_tot
     
     def load_preds(self, label='test'):
         """
@@ -334,27 +338,29 @@ class BaseRegressor(nn.Module):
         sigmas_syst = np.load(self.doc.basedir+f'/sigma2s_{label}.npy')
         sigmas_stat = np.load(self.doc.basedir+f'/sigma2s_stat_{label}.npy')
         sigmas_tot = np.load(self.doc.basedir+f'/sigma2s_tot_{label}.npy')
-
+        nll_tot = np.load(self.doc.basedir+f'/nll_tot_{label}.npy')
         if label=='train':
             self.pred_train = preds
             self.true_train = true
             self.sigmas2_stoch_train = sigmas_syst
             self.sigmas2_stat_train = sigmas_stat
             self.sigmas2_tot_train = sigmas_tot
+            self.nll_tot_train = nll_tot
         elif label=='test':
             self.pred_test = preds
             self.true_test = true
             self.sigmas2_stoch_test = sigmas_syst
             self.sigmas2_stat_test = sigmas_stat
             self.sigmas2_tot_test = sigmas_tot
+            self.nll_tot_test = nll_tot
 
     def get_stored_preds(self, label='test'):
         if label=='test':
             return self.pred_test, self.true_test, self.sigmas2_stoch_test, \
-                    self.sigmas2_stat_test, self.sigmas2_tot_test
+                    self.sigmas2_stat_test, self.sigmas2_tot_test, self.nll_tot_test
         if label=='train':
             return self.pred_train, self.true_train, self.sigmas2_stoch_train, \
-                    self.sigmas2_stat_train, self.sigmas2_tot_train
+                    self.sigmas2_stat_train, self.sigmas2_tot_train, self.nll_tot_train
 
     def save(self, epoch=""):
         """ Save the model, and more if needed"""
