@@ -163,10 +163,11 @@ class GaussianMixtureBNN(Bayesian):
         pred_modes = np.stack(all_amps_modes, axis=1)
         sigmas2_syst = np.stack(all_amps_sigmas2, axis=1)
 
-        print("shape of predictions: ", preds.shape)
         if self.use_modes:
+            print("shape of predictions: ", pred_modes.shape)
             return pred_modes, sigmas2_syst, amps_true
         else:
+            print("shape of predictions: ", preds.shape)
             return preds, sigmas2_syst, amps_true  
 
     def gmm_mean(self, alphas: Tensor, mus: Tensor) -> Tensor:
