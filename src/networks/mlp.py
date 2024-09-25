@@ -117,6 +117,11 @@ class StackedLinear(nn.Module):
                 stdv = 1./math.sqrt(self.weight.size(2))
                 self.weight[i].data.normal_(0, stdv)
                 self.bias[i].data.zero_()
+        elif self.init == 'narrow':
+            for i in range(self.channels):
+                stdv = 1./math.sqrt(self.weight.size(2))/self.channels
+                self.weight[i].data.normal_(0, stdv)
+                self.bias[i].data.zero_()
         else:
             raise ValueError("Unknown initialization")
     
