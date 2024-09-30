@@ -84,7 +84,7 @@ class Bayesian(BaseRegressor):
         pred = self.net(features)
         if self.params.get('no_stoch', False):
             mu = pred[:,0]
-            logsigma2 = torch.ones_like(mu) # device = self.device ?
+            logsigma2 = torch.zeros_like(mu) # device = self.device ?
         else:
             mu, logsigma2 = pred[:,0], pred[:,1]
 
@@ -163,7 +163,7 @@ class Bayesian(BaseRegressor):
 
                 if self.params.get('no_stoch', False):
                     mu = pred_batch[:,0]
-                    logsigma2 = torch.ones_like(mu)
+                    logsigma2 = torch.zeros_like(mu)
                 else:
                     mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
 

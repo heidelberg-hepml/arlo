@@ -68,7 +68,7 @@ class MLP(BaseRegressor):
         pred = self.net(features)
         if self.params.get('no_stoch', False):
             mu = pred[:,0]
-            logsigma2 = torch.ones_like(mu)
+            logsigma2 = torch.zeros_like(mu)
         else:
             mu, logsigma2 = pred[:,0], pred[:,1]
         logsigma2 = logsigma2.clamp(-20, 11)
@@ -104,7 +104,7 @@ class MLP(BaseRegressor):
             pred = self.net(features)
             if self.params.get('no_stoch', False):
                 mu = pred[:,0]
-                logsigma2 = torch.ones_like(mu)
+                logsigma2 = torch.zeros_like(mu)
             else:
                 mu, logsigma2 = pred[:,0], pred[:,1]
             

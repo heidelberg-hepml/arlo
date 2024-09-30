@@ -78,7 +78,7 @@ class RepulsiveEnsemble(BaseRegressor):
         pred = self.net(features)
         if self.params.get('no_stoch', False):
             mu = pred[:,:,0]
-            logsigma2 = torch.ones_like(mu)
+            logsigma2 = torch.zeros_like(mu)
         else:
             mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
@@ -124,7 +124,7 @@ class RepulsiveEnsemble(BaseRegressor):
             pred = self.net(features)
             if self.params.get('no_stoch', False):
                 mu = pred[:,:,0]
-                logsigma2 = torch.ones_like(mu)
+                logsigma2 = torch.zeros_like(mu)
             else:
                 mu, logsigma2 = pred[:,:,0], pred[:,:,1]
             
