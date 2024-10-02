@@ -251,7 +251,7 @@ class BaseRegressor(nn.Module):
         # Get mean and std of the ensemble
         sigmas2_stoch = sigmas2_stoch.mean(-1)            # shape (data, )
         sigmas2_stat = np.var(mean_amps, -1)
-        sigmas2_tot = sigmas2_stoch + sigmas2_stat
+        sigmas2_tot = sigmas2_stoch + sigmas2_stat if not self.params.get("no_stoch", False) else sigmas2_stat
         mean_amps = mean_amps.mean(-1)                        
 
         nll_syst = np.mean(0.5*(np.log(sigmas2_stoch) + (mean_amps - true_amps)**2/sigmas2_stoch))

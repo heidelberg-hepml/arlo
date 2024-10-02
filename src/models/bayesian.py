@@ -92,8 +92,8 @@ class Bayesian(BaseRegressor):
 
         reco = (mu-truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant
-        kl_loss = self.get_kl()
-        loss = torch.mean(amp_loss) + kl_loss/self.n_traindata
+        kl_loss = self.get_kl()/self.n_traindata
+        loss = torch.mean(amp_loss) + kl_loss
 
         d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
                     'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
