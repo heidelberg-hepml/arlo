@@ -85,7 +85,8 @@ class MLP(BaseRegressor):
         amplitude = x[1]
         return features, amplitude
     
-    @torch.inference_mode()
+#    @torch.inference_mode()
+    @torch.no_grad()
     def pred_batch(self, x):
         features, amps = self.get_inputs(x)
 
@@ -93,7 +94,8 @@ class MLP(BaseRegressor):
 
         return pred.cpu().numpy(), amps.cpu().numpy()
 
-    @torch.inference_mode()
+#    @torch.inference_mode()
+    @torch.no_grad()
     def get_preds_sigmas(self, data_loader):
         mean = np.array([])
         amps_true = np.array([])

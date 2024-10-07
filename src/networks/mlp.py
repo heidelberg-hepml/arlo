@@ -1,7 +1,8 @@
 import math
 import torch
 import torch.nn as nn
-from itertools import pairwise
+import torch.nn.functional as F
+from more_itertools import pairwise
 
 from vblinear import VBLinear
 
@@ -52,10 +53,25 @@ class SimpleMLP(nn.Module):
         self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels, init=self.init) if self.repulsive \
                                 else layer_type(all_dims[-1], self.output_dim)
 
-    def forward(self, x):
-        for block in self.blocks:
-            x = block(x)
-        x = self.output_layer(x)
+    def forward(self, x, weights, edges, shapes):
+        weights_r = []
+        for n in range(len(edges)-1):
+            if len(shapes[n]) == 2:
+                layer = weights[:,edges[n]:edges[n+1]].reshape(-1, shapes[n][0], shapes[n][1])
+            else:
+                layer = weights[:,edges[n]:edges[n+1]].reshape(-1, shapes[n][0])
+            weights_r.append(layer)
+        x = torch.baddbmm(weights_r[1][:,None,:], x, weights_r[0].transpose(1,2))
+        x = F.tanh(x)
+        x = torch.baddbmm(weights_r[3][:,None,:], x, weights_r[2].transpose(1,2))
+        x = F.tanh(x)
+        x = torch.baddbmm(weights_r[5][:,None,:], x, weights_r[4].transpose(1,2))
+        x = F.tanh(x)
+        x = torch.baddbmm(weights_r[7][:,None,:], x, weights_r[6].transpose(1,2))
+
+        #for block in self.blocks:
+        #    x = block(x)
+        #x = self.output_layer(x)
         return x
 
 class SimpleBlock(nn.Module):
@@ -95,7 +111,7 @@ class StackedLinear(nn.Module):
         self.weight = nn.Parameter(torch.empty((channels, out_features, in_features))) 
         self.bias = nn.Parameter(torch.empty((channels, out_features)))
         self.reset_parameters() 
-    
+ 
     def reset_parameters(self):
         if self.init == 'same':
             torch.nn.init.kaiming_uniform_(self.weight[0], a=math.sqrt(5))

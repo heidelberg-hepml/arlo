@@ -81,8 +81,9 @@ class BaseRegressor(nn.Module):
             params = self.params
         weight_decay = params.get("weight_decay", 0.)
 
-        self.optimizer = torch.optim.AdamW(
-                self.net.parameters(),
+        self.optimizer = torch.optim.Adam(
+                [self._weights],
+                #                self.net.parameters(),
                 lr = params.get("lr", 0.0002),
                 betas = params.get("betas", [0.9, 0.999]),
                 eps = params.get("eps", 1e-6),
@@ -166,7 +167,7 @@ class BaseRegressor(nn.Module):
         print("Best epoch is: ", best_epoch, )
         # predict and plotting
         # load 'best' model
-        self.load(epoch='_best')
+        #self.load(epoch='_best')
         if self.params.get('predict', True):
             print("predicting: Start prediction", flush=True)
             # TODO switch between pred types using a param?
@@ -188,7 +189,8 @@ class BaseRegressor(nn.Module):
     def train_one_epoch(self):
         pass
 
-    @torch.inference_mode()
+#    @torch.inference_mode()
+    @torch.no_grad()
     def validate_one_epoch(self):
         val_losses = np.array([])
         # iterate batch wise over input
@@ -224,7 +226,8 @@ class BaseRegressor(nn.Module):
         print('median sig tot / amps: ', np.median(sigma_tot/preds))
 
  
-    @torch.inference_mode()
+#    @torch.inference_mode()
+    @torch.no_grad()
     def predict(self, ):
     #TODO: Only the test dataset or everything?
         amps_pred = np.array([])
@@ -241,7 +244,8 @@ class BaseRegressor(nn.Module):
             dummy_features, amps_true = fn(dummy_features, amps_true, rev=True)
         return amps_pred, amps_true
      
-    @torch.inference_mode()
+#    @torch.inference_mode()
+    @torch.no_grad()
     def predict_werrors(self, data_loader):
         mean_amps, sigmas2_stoch, true_amps = self.get_preds_sigmas(data_loader)
 
@@ -285,7 +289,8 @@ class BaseRegressor(nn.Module):
                         sigmas2_tot, label=data_loader.dataset.split, store=True)
         return mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps
 
-    @torch.inference_mode()
+#    @torch.inference_mode()
+    @torch.no_grad()
     def get_preds_sigmas(self, data_loader):
         pass
 
