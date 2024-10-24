@@ -50,9 +50,9 @@ class Plots:
         pred_ens_hist = pred_ens_hist.astype('float')/pred_ens_hist.sum()
 
         delta_amp = (self.true_amps/self.pred_amps) - 1
-        t_syst = (self.pred_amps - self.true_amps)/(self.sigmas_syst + 1e-10)
-        t_stat = (self.pred_amps - self.true_amps)/(self.sigmas_stat + 1e-10)
-        t_tot = (self.pred_amps - self.true_amps)/(self.sigmas_tot + 1e-10)
+        t_syst = (self.pred_amps - self.true_amps)/(self.sigmas_syst + 1e-20)
+        t_stat = (self.pred_amps - self.true_amps)/(self.sigmas_stat + 1e-20)
+        t_tot = (self.pred_amps - self.true_amps)/(self.sigmas_tot + 1e-20)
         
         with PdfPages(self.doc.basedir+f'/hist_{self.label}_amps.pdf') as pdf:
         
