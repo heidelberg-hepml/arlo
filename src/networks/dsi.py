@@ -4,57 +4,72 @@ import torch.nn as nn
 from itertools import pairwise
 
 from vblinear import VBLinear
-from mlp import SimpleBlock, StackedLinear
+from mlp import SimpleMLP
 
-class SimpleMLP(nn.Module):
+
+class DSI(nn.Module):
     """
-    Simple feedforward network
+    A modification of the simple MLP to apply a learnable preprocessing on the
+    inputs based on the Deep Sets framework. Once the latent space vectors are
+    generated for each particle, a sequence of momentum invariants is concatenated
+    to them and fed to the MLP.
     """
+
     def __init__(self, params):
         """
         params: dicitionary with parameters
         """
         super().__init__()
         self.params = params
+        self.params[
+            "activation"
+        ] = "nn.GELU"  # Try elu, but in there paper they used GELU
+        self.n_particles = 5
+        self.n_photons = 2
+        self.n_gluons = 1
 
-        defaults = {
-            'input_dim': 20,
-            'output_dim': 1,
-            'hidden_dim': [256, 256, 256],
-            'bayesian': False,
-            'repulsive': False,
-            'channels': None,
-            'activation': 'nn.ReLU',
-            'dropout': 0.0,
-            'init': 'kaiming',
-            'bay_prior_prec': 1.0,
-            'bay_std_init': -9,
-            }
+        # get some needed dims
+        self.pre_net_latent_dim = 64
+        self.n_invariants = self.n_particles * (self.n_particles - 1) // 2
 
-        for k, p in defaults.items():
-            setattr(self, k, self.params[k] if k in params else p)
+        # Define prenet model for initial states
+        self.params_ini = self.params.copy()
+        self.params_ini["input_dim"] = 4
+        self.params_ini["output_dim"] = self.pre_net_latent_dim
+        self.prenet_ini = SimpleMLP(self.params_ini)
 
-        self.activation = eval(self.activation)
-            
-        all_dims = [self.input_dim] + self.hidden_dim
-        if self.bayesian:
-            layer_type = VBLinear
-        elif self.repulsive:
-            layer_type = StackedLinear
-        else:
-            layer_type = nn.Linear
-        
-        self.blocks = nn.ModuleList([
-            SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels, 
-                            activation=self.activation, dropout=self.dropout, init=self.init,
-                            bay_prior_prec=self.bay_prior_prec, bay_std_init=self.bay_std_init) for i, (n, m) in enumerate(pairwise(all_dims))
-            ])
-        
-        self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels, init=self.init) if self.repulsive \
-                                else layer_type(all_dims[-1], self.output_dim)
+        # Define prenet model for photons
+        # Use same params as initial states
+        self.prenet_photon = SimpleMLP(self.params_ini)
+
+        # Define prenet model for gluons
+        # Use same params as initial states
+        self.prenet_gluon = SimpleMLP(self.params_ini)
+
+        # Define summary network
+        self.params_net = self.params.copy()
+        self.params_net["input_dim"] = (
+            self.pre_net_latent_dim * self.n_particles + self.n_invariants
+        )
+        self.summary_net = SimpleMLP(self.params_net)
 
     def forward(self, x):
-        for block in self.blocks:
-            x = block(x)
-        x = self.output_layer(x)
-        return x
+        particles = x[:, : 4 * self.n_particles].reshape(-1, self.n_particles, 4)
+        invariants = x[:, 4 * self.n_particles :]
+
+        deepset_ini = self.prenet_ini(particles[:, :2])
+        deepset_ini = nn.Flatten()(deepset_ini)
+
+        # Maybe instead of flatten sum over photons?
+        deepset_photon = self.prenet_photon(particles[:, 2 : (2 + self.n_photons)])
+        deepset_photon = nn.Flatten()(deepset_photon)
+
+        # Maybe instead of flatten sum over gluons? Only relevant if more than one
+        deepset_gluon = self.prenet_jet(particles[:, 2 + self.n_photons :])
+        deepset_gluon = nn.Flatten()(deepset_gluon)
+
+        deepset = torch.cat((deepset_ini, deepset_photon, deepset_gluon), 1)
+
+        latent_full = torch.cat((deepset, invariants), 1)
+
+        return self.net(latent_full)
