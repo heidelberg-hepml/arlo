@@ -41,7 +41,7 @@ class AugLogInvariants:
                 transformed = features[:, 4 * self.n_particles :]
         else:
             invariants = self.get_log_invariants(features)
-            transformed = np.concatenate((features, invariants), dim=-1)
+            transformed = np.concatenate((features, invariants), axis=-1)
         return transformed, amps
 
 

@@ -4,7 +4,7 @@ import torch.nn as nn
 from itertools import pairwise
 
 from vblinear import VBLinear
-from mlp import SimpleMLP
+from networks.mlp import SimpleMLP
 
 
 class DSI(nn.Module):
@@ -65,11 +65,11 @@ class DSI(nn.Module):
         deepset_photon = nn.Flatten()(deepset_photon)
 
         # Maybe instead of flatten sum over gluons? Only relevant if more than one
-        deepset_gluon = self.prenet_jet(particles[:, 2 + self.n_photons :])
+        deepset_gluon = self.prenet_gluon(particles[:, 2 + self.n_photons :])
         deepset_gluon = nn.Flatten()(deepset_gluon)
 
         deepset = torch.cat((deepset_ini, deepset_photon, deepset_gluon), 1)
 
         latent_full = torch.cat((deepset, invariants), 1)
 
-        return self.net(latent_full)
+        return self.summary_net(latent_full)
