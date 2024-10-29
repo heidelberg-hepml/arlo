@@ -1,2 +1,2 @@
 from .mlp import SimpleMLP
-from .dsi import DSI
+from .dsi import DSI, SimpleDS
