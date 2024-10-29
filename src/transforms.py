@@ -36,13 +36,13 @@ class AugLogInvariants:
     def __call__(self, features, amps, rev=False, is_sigma=False, sigmas2=None):
         if rev:
             if is_sigma:
-                transformed = features
+                return features, sigmas2
             else:
-                transformed = features[:, 4 * self.n_particles :]
+                return features, amps
         else:
             invariants = self.get_log_invariants(features)
             transformed = np.concatenate((features, invariants), axis=-1)
-        return transformed, amps
+            return transformed, amps
 
 
 class LogAmp(object):
