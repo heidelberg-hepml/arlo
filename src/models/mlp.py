@@ -108,8 +108,10 @@ class MLP(BaseRegressor):
             else:
                 mu, logsigma2 = pred[:,0], pred[:,1]
             
-            logsigma2 = logsigma2.clip(-20, 11)
-            sigmas2 = torch.exp(logsigma2)
+            # comment this out, as we want to return the 'true' nn output
+            # logsigma2 = logsigma2.clip(-20, 11)
+            # sigmas2 = torch.exp(logsigma2)
+            sigmas2 = logsigma2
             
             amps_true = np.append(amps_true, truth.detach().cpu().numpy())
             mean = np.append(mean, mu.detach().cpu().numpy())

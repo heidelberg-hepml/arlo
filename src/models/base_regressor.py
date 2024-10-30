@@ -243,13 +243,17 @@ class BaseRegressor(nn.Module):
      
     @torch.inference_mode()
     def predict_werrors(self, data_loader):
-        mean_amps, sigmas2_stoch, true_amps = self.get_preds_sigmas(data_loader)
+        mean_amps, logsigmas2_stoch, true_amps = self.get_preds_sigmas(data_loader)
 
         # save all preds and unc before postprocessing
         self.save_preds(mean_amps, true_amps, sigmas2_stoch, label=f'all_raw_{data_loader.dataset.split}')
 
         # Get mean and std of the ensemble
-        sigmas2_stoch = sigmas2_stoch.mean(-1)            # shape (data, )
+        # Take mean first, then exponentiate
+        logsigmas2_stoch = logsigmas2_stoch.mean(-1).clip(-20, 11)          # shape (data, )
+        sigmas2_stoch = torch.exp(logsigmas2_stoch)
+        
+        # get the rest of the variances and means
         sigmas2_stat = np.var(mean_amps, -1)
         sigmas2_tot = sigmas2_stoch + sigmas2_stat if not self.params.get("no_stoch", False) else sigmas2_stat
         mean_amps = mean_amps.mean(-1)                        
