@@ -17,6 +17,7 @@ class MLP(BaseRegressor):
         Build the network
         """
         net = self.params.get("network", "Mlp")
+        self.prior_width = self.params.get("prior_width", 1.0)
         try:
             return getattr(networks, net)(self.params).to(self.device)
         except AttributeError:
@@ -76,6 +77,8 @@ class MLP(BaseRegressor):
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi)  # constant
 
         loss = torch.mean(amp_loss)
+        #loss_w = 1/(2*self.n_traindata*self.prior_width)*self.weight_norm(self.net)
+        #loss += loss_w
 
         d_result = {'reco': reco.mean().item(), 'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
         return loss, d_result
@@ -119,4 +122,10 @@ class MLP(BaseRegressor):
 
         print("shape of predictions: ", mean.shape)
         return mean.reshape(-1, 1), sigmas2_list.reshape(-1, 1), amps_true
+    
+    def weight_norm(self, net):
+        norm = 0
+        for param in net.parameters():
+            norm += (param ** 2).sum()
+        return norm
  
