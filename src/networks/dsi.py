@@ -35,6 +35,8 @@ class DSI(nn.Module):
         # Define prenet model for initial states
         self.params_ini = self.params.copy()
         self.params_ini["input_dim"] = 4
+        # Important to make sure that even if bayesian = True, the first deepset parts are not
+        self.params_ini["bayesian"] = False
         self.params_ini["output_dim"] = self.pre_net_latent_dim
         self.prenet_ini = SimpleMLP(self.params_ini)
 
@@ -101,6 +103,8 @@ class SimpleDS(nn.Module):
         # Define prenet model for initial states
         self.params_ini = self.params.copy()
         self.params_ini["input_dim"] = 4
+        # Important to make sure that even if bayesian = True, the first deepset parts are not
+        self.params_ini["bayesian"] = False
         self.params_ini["output_dim"] = self.pre_net_latent_dim
         self.prenet_ini = SimpleMLP(self.params_ini)
 
