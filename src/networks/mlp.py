@@ -20,6 +20,7 @@ class SimpleMLP(nn.Module):
             'input_dim': 20,
             'output_dim': 1,
             'hidden_dim': [256, 256, 256],
+            'bayesian_layers': [True, True, True],
             'bayesian': False,
             'repulsive': False,
             'channels': None,
@@ -44,9 +45,9 @@ class SimpleMLP(nn.Module):
             layer_type = nn.Linear
         
         self.blocks = nn.ModuleList([
-            SimpleBlock(n, m, bayesian=self.bayesian, repulsive=self.repulsive, channels=self.channels, 
+            SimpleBlock(n, m, bayesian=is_bayesian, repulsive=self.repulsive, channels=self.channels,
                             activation=self.activation, dropout=self.dropout, init=self.init,
-                            bay_prior_prec=self.bay_prior_prec, bay_std_init=self.bay_std_init) for i, (n, m) in enumerate(pairwise(all_dims))
+                            bay_prior_prec=self.bay_prior_prec, bay_std_init=self.bay_std_init) for (n, m), is_bayesian in zip(pairwise(all_dims), self.bayesian_layers)
             ])
         
         self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels, init=self.init) if self.repulsive \
@@ -75,7 +76,7 @@ class SimpleBlock(nn.Module):
             self.linear = nn.Linear(self.input_dim, self.output_dim)
         self.activation = activation()
         self.dropout = nn.Dropout(self.dropout)
-        #mayba add normalization layer
+        #maybe add normalization layer
 
     def forward(self, x):
         x = self.linear(x)
