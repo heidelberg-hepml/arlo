@@ -88,7 +88,7 @@ class Bayesian(BaseRegressor):
         else:
             mu, logsigma2 = pred[:,0], pred[:,1]
 
-        logsigma2 = logsigma2.clamp(-20, 11)
+        logsigma2 = logsigma2.clamp(-30, 11)
 
         reco = (mu-truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant

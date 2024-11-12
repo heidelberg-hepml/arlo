@@ -42,7 +42,7 @@ class VBLinear(nn.Module):
                                    dtype=self.logsig2_w.dtype)
 
     def KL(self):
-        logsig2_w = self.logsig2_w.clamp(-20, 11)
+        logsig2_w = self.logsig2_w.clamp(-30, 11)
         kl = 0.5 * (self.prior_prec * (self.mu_w.pow(2) + logsig2_w.exp())
                     - logsig2_w - 1 - math.log(self.prior_prec)).sum()
         return kl 
@@ -53,16 +53,16 @@ class VBLinear(nn.Module):
             # an estimate of the gradient with smaller variance.
             # https://arxiv.org/pdf/1506.02557.pdf
             mu_out = F.linear(input, self.mu_w, self.bias)
-            logsig2_w = self.logsig2_w.clamp(-20, 11)
+            logsig2_w = self.logsig2_w.clamp(-30, 11)
             s2_w = logsig2_w.exp()
-            var_out = F.linear(input.pow(2), s2_w) + 1e-8 # Needed to avoid NaNs from gradient of sqrt in next line!
+            var_out = F.linear(input.pow(2), s2_w) + 1e-16 # Needed to avoid NaNs from gradient of sqrt in next line!
             return mu_out + var_out.sqrt() * torch.randn_like(mu_out)
 
         else:
             if self.map:
                 return F.linear(input, self.mu_w, self.bias)
 
-            logsig2_w = self.logsig2_w.clamp(-20, 11)
+            logsig2_w = self.logsig2_w.clamp(-30, 11)
             if self.random is None:
                 self.random = torch.randn_like(self.mu_w)
             s2_w = logsig2_w.exp()

@@ -36,7 +36,7 @@ class SimpleMLP(nn.Module):
         self.activation = eval(self.activation)
             
         all_dims = [self.input_dim] + self.hidden_dim
-        if any(self.bayesian_layer):
+        if any(self.bayesian_layers):
             layer_type = VBLinear
         elif self.repulsive:
             layer_type = StackedLinear
