@@ -167,7 +167,7 @@ class Bayesian(BaseRegressor):
                 else:
                     mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
 
-                logsigma2 = logsigma2.clip(-20, 11)
+                logsigma2 = logsigma2.clip(-30, 11)
                 sigmas2 = torch.exp(logsigma2)
  
                 amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
