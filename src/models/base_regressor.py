@@ -36,6 +36,8 @@ class BaseRegressor(nn.Module):
         self.val_interval = self.params.get('val_interval', 10)
 
         self.net = self.define_model()
+        if self.params.get("dtype") == 'float64':
+            self.net = self.net.to(torch.float64)
         print("init_model: architecture")
         print(self.net)
         param_count = sum(p.numel() for p in self.net.parameters() if p.requires_grad)

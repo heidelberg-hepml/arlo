@@ -27,6 +27,7 @@ class DSI(nn.Module):
         self.n_particles = 5
         self.n_photons = 2
         self.n_gluons = 1
+        self.channels = self.params.get("channels", 1)
 
         # get some needed dims
         self.pre_net_latent_dim = 64
@@ -35,8 +36,10 @@ class DSI(nn.Module):
         # Define prenet model for initial states
         self.params_ini = self.params.copy()
         self.params_ini["input_dim"] = 4
-        # Important to make sure that even if bayesian = True, the first deepset parts are not
+        # Important to make sure that even if bayesian/repulsive = True, the first deepset parts are not
         self.params_ini["bayesian"] = False
+        self.params_ini["bayesian_layers"] = [False for _ in self.params_ini["bayesian_layers"]]
+        self.params_ini["repulsive"] = False
         self.params_ini["output_dim"] = self.pre_net_latent_dim
         self.prenet_ini = SimpleMLP(self.params_ini)
 
@@ -76,6 +79,28 @@ class DSI(nn.Module):
 
         return self.summary_net(latent_full)
 
+class RepDSI(DSI):
+    def forward(self, x):
+        particles = x[0, :, : 4 * self.n_particles].reshape(-1, self.n_particles, 4)
+        invariants = x[0, :, 4 * self.n_particles :]
+
+        deepset_ini = self.prenet_ini(particles[:, :2])
+        deepset_ini = nn.Flatten()(deepset_ini)
+
+        # Maybe instead of flatten sum over photons?
+        deepset_photon = self.prenet_photon(particles[:, 2 : (2 + self.n_photons)])
+        deepset_photon = nn.Flatten()(deepset_photon)
+
+        # Maybe instead of flatten sum over gluons? Only relevant if more than one
+        deepset_gluon = self.prenet_gluon(particles[:, 2 + self.n_photons :])
+        deepset_gluon = nn.Flatten()(deepset_gluon)
+
+        deepset = torch.cat((deepset_ini, deepset_photon, deepset_gluon), 1)
+
+        latent_full = torch.cat((deepset, invariants), 1)
+        latent_full = latent_full[None, :, :].expand(self.channels, latent_full.shape[0], latent_full.shape[1])
+
+        return self.summary_net(latent_full)
 
 class SimpleDS(nn.Module):
     """

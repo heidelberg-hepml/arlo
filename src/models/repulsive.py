@@ -128,7 +128,7 @@ class RepulsiveEnsemble(BaseRegressor):
             else:
                 mu, logsigma2 = pred[:,:,0], pred[:,:,1]
             
-            logsigma2 = logsigma2.clip(-20, 11)
+            logsigma2 = logsigma2.clip(-30, 11)
             sigmas2 = torch.exp(logsigma2)
             
             amps_true = np.append(amps_true, truth.detach().cpu().numpy())

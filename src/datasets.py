@@ -6,7 +6,7 @@ from torch.utils.data import Dataset, DataLoader
 from utils import *
 from transforms import *
 
-def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu', shuffle=True):
+def get_loaders(numpy_file, split_fractions, batch_size, transforms, device='cpu', shuffle=True, dtype='float32'):
 
     print("Dict of preprocessing is: ")
     print(transforms)
@@ -42,7 +42,7 @@ class ARLODataset(Dataset):
 
     """
     def __init__(self, numpy_file, split_fractions=[0.7, 0.2, 0.1], transform=None, split=None,
-            device='cpu'):
+            device='cpu', dtype='float32'):
 
         self.data = np.load(numpy_file)
         self.features, self.amps = self.data[:,:-1], self.data[:, -1:]
