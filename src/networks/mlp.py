@@ -20,8 +20,7 @@ class SimpleMLP(nn.Module):
             'input_dim': 20,
             'output_dim': 1,
             'hidden_dim': [256, 256, 256],
-            'bayesian_layers': [True, True, True],
-            'bayesian': False,
+            'bayesian_layers': [False, False, False],
             'repulsive': False,
             'channels': None,
             'activation': 'nn.ReLU',
@@ -37,7 +36,7 @@ class SimpleMLP(nn.Module):
         self.activation = eval(self.activation)
             
         all_dims = [self.input_dim] + self.hidden_dim
-        if self.bayesian:
+        if any(self.bayesian_layers):
             layer_type = VBLinear
         elif self.repulsive:
             layer_type = StackedLinear
