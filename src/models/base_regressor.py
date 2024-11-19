@@ -28,7 +28,9 @@ class BaseRegressor(nn.Module):
         self.params = params
         self.device = device
         self.doc = doc
-        
+        self.NBOUND = -30 if torch.get_default_dtype() == torch.float64 else -20
+        print("INFO: Bound for numerical stability set to:  ", self.NBOUND)
+
         self.transforms = get_transformations(params.get('transforms', None), self.doc)
         self.bayesian = self.params.get('bayesian', False)
         self.repulsive = self.params.get('repulsive', False)

@@ -47,6 +47,7 @@ def main():
     model = params.get("model", "MLP")
     print('model: ', model)
     print('device: ', device)
+    print('dtype: ', torch.get_default_dtype())
     try:
         model = getattr(models, model)(params, device, doc)
     except AttributeError:

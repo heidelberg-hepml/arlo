@@ -6,8 +6,6 @@ import torch.nn as nn
 from models.base_regressor import BaseRegressor
 import networks as networks
 
-N_BOUND = -30 if torch.get_default_dtype() == torch.float64 else -20
-
 class RepulsiveEnsemble(BaseRegressor):
     """
     Class which trains a repulsive ensemble
@@ -84,7 +82,7 @@ class RepulsiveEnsemble(BaseRegressor):
         else:
             mu, logsigma2 = pred[:,:,0], pred[:,:,1]
 
-        logsigma2 = logsigma2.clip(N_BOUND, 11)
+        logsigma2 = logsigma2.clip(self.NBOUND, 11)
         reco = (mu - truth.squeeze())**2
         amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant
         # repulsive term
@@ -131,7 +129,7 @@ class RepulsiveEnsemble(BaseRegressor):
             else:
                 mu, logsigma2 = pred[:,:,0], pred[:,:,1]
             
-            logsigma2 = logsigma2.clip(N_BOUND, 11)
+            logsigma2 = logsigma2.clip(self.NBOUND, 11)
             sigmas2 = torch.exp(logsigma2)
             
             amps_true = np.append(amps_true, truth.detach().cpu().numpy())

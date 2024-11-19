@@ -45,7 +45,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
 
         # calculate one-dimensional negative log-Gaussians
         # neg_log_gauss = -log(Gauss(mu_i, sigma_i))
-        log_sigma2s = log_sigma2s.clamp(-20, 11)
+        log_sigma2s = log_sigma2s.clamp(self.NBOUND, 11)
         neg_log_gauss = (mus - x) ** 2 / (
             2.0 * torch.exp(log_sigma2s)
         ) + 0.5 * log_sigma2s
