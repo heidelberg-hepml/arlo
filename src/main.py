@@ -7,6 +7,7 @@ import numpy as np
 import models
 from models import *
 from documenter import Documenter
+from plotting import Plots
 
 def main():
     parser = argparse.ArgumentParser(description='ArloOnSpot: (N)LO Amplitudes Regression studies')
@@ -70,6 +71,12 @@ def main():
 
             print('INFO: summary statistics for test data')
             model.statistics('test') 
+            
+            if params.get('post_calibration', False):
+                preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal, _, _ = model.calibrate()
+                plots_test_cal = Plots(preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal,
+                                       sigmas2_stat_test, sigmas2_tot_test, doc, params, label='calibrated')
+                plots_test_cal.plot_amplitudes()
 
             # start plotting routine
             model.plot_all()
@@ -80,7 +87,12 @@ def main():
             model.statistics('train')
             model.statistics('test')
             #model.cut_data(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
-            
+            if params.get('post_calibration', False):
+                preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal, stat_test, tot_test = model.calibrate()
+                plots_test_cal = Plots(preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal,
+                                       stat_test, tot_test, doc, params, label='calibrated')
+                plots_test_cal.plot_amplitudes()
+
             model.plot_all()
 
     # save parameter file with new entries

@@ -36,6 +36,7 @@ class BaseRegressor(nn.Module):
         self.repulsive = self.params.get('repulsive', False)
         self.batch_size = self.params.get('batch_size', 256)
         self.val_interval = self.params.get('val_interval', 10)
+        self.post_calibration = self.params.get('post_calibration', False)
 
         self.net = self.define_model()
         if self.params.get("dtype") == 'float64':
@@ -183,9 +184,12 @@ class BaseRegressor(nn.Module):
             print("predicting: start prediction for the training dataset")
             preds_train, sigma2s_syst_train, sigmas2_stat_train, sigmas2_tot_train, amps_train =  \
                     self.predict_werrors(self.train_nos_loader)
-
+            
             print('preds_train: ', preds_train.shape)
             self.statistics()
+            
+            if self.post_calibration:
+                self.calibrate()
 
             self.plot_all()
 
@@ -288,6 +292,42 @@ class BaseRegressor(nn.Module):
         self.save_preds(mean_amps, true_amps, sigmas2_stoch, sigmas2_stat,
                         sigmas2_tot, label=data_loader.dataset.split, store=True)
         return mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps
+
+    def calibrate(self, ):
+        """ Calibrate systematic uncertainties after getting the mean predictions"""
+        preds_train, amps_train, syst_train, stat_train, tot_train = self.get_stored_preds('train')
+        preds_test, amps_test, syst_test, stat_test, tot_test = self.get_stored_preds('test')
+
+        preds_train, preds_val = torch.chunk(torch.tensor(preds_train), 2)
+        amps_train, amps_val = torch.chunk(torch.tensor(amps_train), 2)
+        syst_train, syst_val = torch.chunk(torch.tensor(syst_train), 2)
+        
+        logT2 = torch.nn.Parameter(torch.zeros(1))
+        cal_optim = torch.optim.SGD([logT2], lr=self.params.get('T_lr', 1.e-6))
+        
+        n_its = self.params.get('T_iters', 1000)
+        best_val = 42
+        best_logT2 = 0
+        for n in range(n_its):
+            reco = (preds_train - amps_train)**2
+            logsigma2_cal = torch.log(syst_train) + logT2
+
+            loss = (0.5*(reco/torch.exp(logsigma2_cal) + logsigma2_cal)).mean()
+            loss.backward()
+            cal_optim.step()
+            with torch.no_grad():
+                val_reco = (preds_val - amps_val)**2
+                logsigma2_cal_val = torch.log(syst_val) + logT2
+                val_loss = (0.5*(val_reco/torch.exp(logsigma2_cal_val) + logsigma2_cal_val) ).mean()
+                if val_loss < best_val:
+                    best_val = val_loss
+                    best_logT2 = torch.clone(logT2)
+    
+        print('INFO: best validation loss: ', best_val)
+        print('INFO: best logT2: ', logT2)
+        print('INFO: best T: ', torch.exp(best_logT2/2))
+
+        return preds_test, amps_test, syst_test*np.exp(best_logT2.detach().numpy()), stat_test, tot_test
 
     @torch.inference_mode()
     def get_preds_sigmas(self, data_loader):
