@@ -91,6 +91,8 @@ def main():
                 preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal, stat_test, tot_test = model.calibrate()
                 plots_test_cal = Plots(preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal,
                                        stat_test, tot_test, doc, params, label='calibrated')
+                model.save_preds(preds_test_cal, amps_test_cal, 
+                                 sigma2s_stoch_test_cal, stat_test, tot_test, label='calibrated')
                 plots_test_cal.plot_amplitudes()
 
             model.plot_all()

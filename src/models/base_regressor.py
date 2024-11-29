@@ -189,7 +189,12 @@ class BaseRegressor(nn.Module):
             self.statistics()
             
             if self.post_calibration:
-                self.calibrate()
+                preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal, stat_test_cal, tot_test_cal = model.calibrate()
+                plots_test_cal = Plots(preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal,
+                                       stat_test_cal, tot_test_cal, doc, params, label='calibrated')
+                model.save_preds(preds_test_cal, amps_test_cal, 
+                                 sigma2s_stoch_test_cal, stat_test_cal, tot_test_cal, label='calibrated')
+                plots_test_cal.plot_amplitudes()
 
             self.plot_all()
 
