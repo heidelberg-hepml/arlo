@@ -4,6 +4,8 @@ import torch.nn as nn
 from itertools import pairwise
 
 from vblinear import VBLinear
+from .activation import switchable_activation
+
 
 class SimpleMLP(nn.Module):
     """
@@ -23,7 +25,8 @@ class SimpleMLP(nn.Module):
             'bayesian_layers': [False, False, False],
             'repulsive': False,
             'channels': None,
-            'activation': 'nn.ReLU',
+            'activation': 'relu',
+            'num_groups': 1,
             'dropout': 0.0,
             'init': 'kaiming',
             'bay_prior_prec': 1.0,
@@ -33,8 +36,6 @@ class SimpleMLP(nn.Module):
         for k, p in defaults.items():
             setattr(self, k, self.params[k] if k in params else p)
 
-        self.activation = eval(self.activation)
-            
         all_dims = [self.input_dim] + self.hidden_dim
         if any(self.bayesian_layers):
             layer_type = VBLinear
@@ -44,11 +45,19 @@ class SimpleMLP(nn.Module):
             layer_type = nn.Linear
         
         self.blocks = nn.ModuleList([
-            SimpleBlock(n, m, bayesian=is_bayesian, repulsive=self.repulsive, channels=self.channels,
-                            activation=self.activation, dropout=self.dropout, init=self.init,
-                            bay_prior_prec=self.bay_prior_prec, bay_std_init=self.bay_std_init) for (n, m), is_bayesian in zip(pairwise(all_dims), self.bayesian_layers)
-            ])
-        
+            SimpleBlock(n, m, 
+                        bayesian=is_bayesian, 
+                        repulsive=self.repulsive, 
+                        channels=self.channels,
+                        activation=self.activation, 
+                        num_groups=self.num_groups,
+                        dropout=self.dropout, 
+                        init=self.init,
+                        bay_prior_prec=self.bay_prior_prec, 
+                        bay_std_init=self.bay_std_init) 
+            for (n, m), is_bayesian in zip(pairwise(all_dims), self.bayesian_layers)
+        ])
+
         self.output_layer = layer_type(all_dims[-1], self.output_dim, self.channels, init=self.init) if self.repulsive \
                                 else layer_type(all_dims[-1], self.output_dim)
 
@@ -59,8 +68,8 @@ class SimpleMLP(nn.Module):
         return x
 
 class SimpleBlock(nn.Module):
-    def __init__(self, input_dim, output_dim, dropout=0.0, activation=nn.ReLU, bayesian=False,
-                        repulsive=False, channels=None, init='kaiming', bay_prior_prec=1.0, bay_std_init=-9.0):
+    def __init__(self, input_dim, output_dim, dropout=0.0, activation='relu', num_groups=1, bayesian=False,
+                 repulsive=False, channels=None, init='kaiming', bay_prior_prec=1.0, bay_std_init=-9.0):
         super().__init__()
         self.input_dim = input_dim
         self.output_dim = output_dim
@@ -73,7 +82,10 @@ class SimpleBlock(nn.Module):
             self.linear = StackedLinear(self.input_dim, self.output_dim, channels, init=init)
         else:
             self.linear = nn.Linear(self.input_dim, self.output_dim)
-        self.activation = activation()
+        self.activation = switchable_activation(
+            activation, 
+            num_groups=num_groups
+        )
         self.dropout = nn.Dropout(self.dropout)
         #maybe add normalization layer
 

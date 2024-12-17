@@ -1,0 +1,2 @@
+- efficienct-kan is a stripped-down version of https://github.com/Blealtan/efficient-kan
+- katrational is a stripped-down version of https://github.com/Adamdad/rational_kat_cu/tree/main

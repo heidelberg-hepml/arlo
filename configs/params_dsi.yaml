@@ -37,7 +37,7 @@ cut_off: 90.
 model: MLP
 network: DSI
 hidden_dim: [128, 128, 128, 128] # used in there paper
-activation: 'nn.GELU' # used in there paper
+activation: 'gelu' # used in there paper
 
 #Validation
 val_interval: 5

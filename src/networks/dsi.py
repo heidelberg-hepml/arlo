@@ -21,9 +21,6 @@ class DSI(nn.Module):
         """
         super().__init__()
         self.params = params
-        self.params[
-            "activation"
-        ] = "nn.GELU"  # Try elu, but in there paper they used GELU
         self.n_particles = 5
         self.n_photons = 2
         self.n_gluons = 1
@@ -114,9 +111,6 @@ class SimpleDS(nn.Module):
         """
         super().__init__()
         self.params = params
-        self.params[
-            "activation"
-        ] = "nn.GELU"  # Try relu, but in there paper they used GELU
         self.n_particles = 5
         self.n_photons = 2
         self.n_gluons = 1
