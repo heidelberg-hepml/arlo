@@ -137,13 +137,12 @@ class AddRelGaussNoise(object):
     """
     Add Gaussian noise to the amplitudes
         mean: mean of the Gaussian distribution
-        std: standard deviation of the Gaussian distribution
         noise_fraction: noise scaling relative to amps
     """
 
     def __init__(self, mean, noise_fraction):
         self.mean = mean
-        self.std = noise_fraction
+        self.noise_fraction = noise_fraction
 
     def __call__(self, features, amps, rev=False, is_sigma=False, sigmas2=None):
         if rev:
@@ -153,7 +152,7 @@ class AddRelGaussNoise(object):
                 return features, amps
         else:
             noise = np.random.normal(
-                loc=self.mean, scale=(self.std * amps), size=amps.shape
+                loc=self.mean, scale=(self.noise_fraction * amps), size=amps.shape
             )
             amps += noise
             return features, amps

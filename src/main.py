@@ -55,6 +55,7 @@ def main():
         raise NotImplementedError(f"build_model: Model class {model} not recognised")
 
     if not args.plot:
+        print("INFO: starting training")
         model.run_training()
     else:
         if args.predict:
@@ -73,6 +74,7 @@ def main():
             model.statistics('test') 
             
             if params.get('post_calibration', False):
+                print("INFO: Running post-hoc calibration")
                 preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal, _, _ = model.calibrate()
                 plots_test_cal = Plots(preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal,
                                        sigmas2_stat_test, sigmas2_tot_test, doc, params, label='calibrated')
@@ -86,8 +88,9 @@ def main():
             
             model.statistics('train')
             model.statistics('test')
-            #model.cut_data(preds_list=amps_pred, sigma2s_list=amps_sigma2s, amps_list=amps_true)
             if params.get('post_calibration', False):
+                # run a simple post-hoc calibration
+                print("INFO: Running post-hoc calibration")
                 preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal, stat_test, tot_test = model.calibrate()
                 plots_test_cal = Plots(preds_test_cal, amps_test_cal, sigma2s_stoch_test_cal,
                                        stat_test, tot_test, doc, params, label='calibrated')
