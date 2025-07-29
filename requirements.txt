@@ -1,3 +1,6 @@
+pyyaml
+tensorboard
+
 torch
 numpy
 matplotlib

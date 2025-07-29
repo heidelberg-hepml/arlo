@@ -1,6 +1,6 @@
 #Dataset
-run_name: 'MLP_005'
-file_path: '/remote/gpu03/luebbe/amplitudes/datasets/gg2aag.npy'
+run_name: 'MLP'
+file_path: 'data/gg2aag.npy'
 split_fractions: [0.005,0.2,0.1]
 batch_size: 1024
 no_stoch: False
@@ -28,11 +28,6 @@ dropout: 0.
 
 n_epochs: 600
 #cycle_epochs: 20
-n_sample: 2
-
-# cut-off reduce outliers in the amplitudes
-# cut_off parameter specifies how much we keep (in %)
-cut_off: 90.
 
 # Model
 model: MLP

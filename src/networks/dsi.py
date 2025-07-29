@@ -49,9 +49,7 @@ class DSI(nn.Module):
 
         # Define summary network
         self.params_net = self.params.copy()
-        self.params_net["input_dim"] = (
-            self.pre_net_latent_dim * self.n_particles + self.n_invariants
-        )
+        self.params_net["input_dim"] = self.pre_net_latent_dim * self.n_particles + self.n_invariants
         self.summary_net = SimpleMLP(self.params_net)
 
     def forward(self, x):
@@ -75,6 +73,7 @@ class DSI(nn.Module):
 
         return self.summary_net(latent_full)
 
+
 class RepDSI(DSI):
     def forward(self, x):
         particles = x[0, :, : 4 * self.n_particles].reshape(-1, self.n_particles, 4)
@@ -97,6 +96,7 @@ class RepDSI(DSI):
         latent_full = latent_full[None, :, :].expand(self.channels, latent_full.shape[0], latent_full.shape[1])
 
         return self.summary_net(latent_full)
+
 
 class SimpleDS(nn.Module):
     """

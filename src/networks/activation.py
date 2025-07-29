@@ -3,44 +3,30 @@ import torch.nn as nn
 from .KAN_repos.katrational import KAT_Group
 
 
-def switchable_activation(
-    activation: str = 'gelu', 
-    num_groups: int = 1,
-    datatype: str = 'float'
-):
+def switchable_activation(activation: str = "gelu", num_groups: int = 1, datatype: str = "float"):
     match activation:
-        case 'relu':
+        case "relu":
             return nn.ReLU()
-        case 'gelu':
+        case "gelu":
             return nn.GELU()
-        case 'swish':
+        case "swish":
             return nn.SiLU()
-        case 'mish':
+        case "mish":
             return nn.Mish()
-        case 'leakyrelu':
+        case "leakyrelu":
             return nn.LeakyReLU()
-        case 'sigmoid':
+        case "sigmoid":
             return nn.Sigmoid()
-        case 'tanh':
+        case "tanh":
             return nn.Tanh()
-        case 'elu':
+        case "elu":
             return nn.ELU()
-        case 'KAN':
+        case "KAN":
             if torch.get_default_dtype() == torch.float64:
-                return KAT_Group(
-                    mode="gelu", 
-                    num_groups=num_groups,
-                    datatype="double"
-                )
+                return KAT_Group(mode="gelu", num_groups=num_groups, datatype="double")
             elif torch.get_default_dtype() == torch.float32:
-                return KAT_Group(
-                    mode="gelu", 
-                    num_groups=num_groups,
-                    datatype="float"
-                )
+                return KAT_Group(mode="gelu", num_groups=num_groups, datatype="float")
             else:
-                raise ValueError(
-                    f"Datatype {datatype} not supported")
+                raise ValueError(f"Datatype {datatype} not supported")
         case _:
-            raise ValueError(
-                f"Activation function {activation} not supported")
+            raise ValueError(f"Activation function {activation} not supported")

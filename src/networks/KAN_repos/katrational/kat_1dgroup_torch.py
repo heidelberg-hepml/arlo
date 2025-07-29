@@ -6,7 +6,7 @@ import json
 
 def _get_xps(z, len_numerator, len_denominator):
     """
-    Generates a tensor of powers of the input tensor `z` up to the maximum order 
+    Generates a tensor of powers of the input tensor `z` up to the maximum order
     needed for the numerator or denominator, whichever is higher.
 
     Args:
@@ -26,7 +26,7 @@ def _get_xps(z, len_numerator, len_denominator):
 
 def _get_xps(z, len_numerator, len_denominator):
     """
-    Generates a tensor of powers of the input tensor `z` up to the maximum order 
+    Generates a tensor of powers of the input tensor `z` up to the maximum order
     needed for the numerator or denominator, whichever is higher.
 
     Args:
@@ -64,9 +64,9 @@ def Rational_CUDA_A_1DGroup(x, weight_numerator, weight_denominator, group):
     device = x.device
 
     dim = x.dim()
-    
+
     if dim == 2:
-        
+
         B, D = x.shape
         len_num = weight_numerator.size(1)
         len_deno = weight_denominator.size(1)
@@ -74,39 +74,40 @@ def Rational_CUDA_A_1DGroup(x, weight_numerator, weight_denominator, group):
         # Group-wise application, ensure D is divisible by the number of groups
         D_per_group = D // group
         # Reshape x to apply each group's parameters separately
-        z = x.view(B, group, D_per_group).permute(
-            1, 0, 2).contiguous()
+        z = x.view(B, group, D_per_group).permute(1, 0, 2).contiguous()
         # Flatten for group-wise operation
         z = z.view(group, B * D_per_group)
-        
+
         # Generate powers of z for polynomial terms, assuming _get_xps function supports batched operation
         # Should output shape: (group, B * D_per_group, max(len_num, len_deno))
         xps = _get_xps(z, len_num, len_deno)
-        
+
         # Compute numerator as a dot product of powers of z and weights
         numerator = torch.bmm(weight_numerator.unsqueeze(1), xps).squeeze(1)
-        
+
         # Compute denominator similarly, considering absolute values
-        expanded_dw = torch.cat([
-            # 1 for the constant term of denominator
-            torch.ones(group, 1, device=device),
-            weight_denominator,
-            # Pad with zeros if numerator degree is higher
-            torch.zeros(group, max(0, len_num - len_deno - 1), device=device)
-        ], dim=1)
-        
+        expanded_dw = torch.cat(
+            [
+                # 1 for the constant term of denominator
+                torch.ones(group, 1, device=device),
+                weight_denominator,
+                # Pad with zeros if numerator degree is higher
+                torch.zeros(group, max(0, len_num - len_deno - 1), device=device),
+            ],
+            dim=1,
+        )
+
         denominator = torch.bmm(expanded_dw.abs().unsqueeze(1), xps).squeeze(1)
-        
+
         # Compute the rational function result
         result = numerator.div(denominator)
-        
+
         # Reshape and reorder to match original x shape
-        result = result.view(group, B, D_per_group).permute(
-            1, 0, 2).contiguous()
+        result = result.view(group, B, D_per_group).permute(1, 0, 2).contiguous()
         result = result.view(B, D)
-        
+
     elif dim == 3:
-        
+
         B, L, D = x.shape
         len_num = weight_numerator.size(1)
         len_deno = weight_denominator.size(1)
@@ -114,8 +115,7 @@ def Rational_CUDA_A_1DGroup(x, weight_numerator, weight_denominator, group):
         # Group-wise application, ensure D is divisible by the number of groups
         D_per_group = D // group
         # Reshape x to apply each group's parameters separately
-        z = x.view(B, L, group, D_per_group).permute(
-            2, 0, 1, 3).contiguous()  # Shape: (group, B, L, D_per_group)
+        z = x.view(B, L, group, D_per_group).permute(2, 0, 1, 3).contiguous()  # Shape: (group, B, L, D_per_group)
         # Flatten for group-wise operation
         z = z.view(group, B * L * D_per_group)
 
@@ -124,31 +124,33 @@ def Rational_CUDA_A_1DGroup(x, weight_numerator, weight_denominator, group):
         xps = _get_xps(z, len_num, len_deno)
 
         # Compute numerator as a dot product of powers of z and weights
-        numerator = torch.bmm(weight_numerator.unsqueeze(1), xps).squeeze(
-            1)  # Shape: (group, B * L * D_per_group)
+        numerator = torch.bmm(weight_numerator.unsqueeze(1), xps).squeeze(1)  # Shape: (group, B * L * D_per_group)
 
         # Compute denominator similarly, considering absolute values
-        expanded_dw = torch.cat([
-            # 1 for the constant term of denominator
-            torch.ones(group, 1, device=device),
-            weight_denominator,
-            # Pad with zeros if numerator degree is higher
-            torch.zeros(group, max(0, len_num - len_deno - 1), device=device)
-        ], dim=1)
+        expanded_dw = torch.cat(
+            [
+                # 1 for the constant term of denominator
+                torch.ones(group, 1, device=device),
+                weight_denominator,
+                # Pad with zeros if numerator degree is higher
+                torch.zeros(group, max(0, len_num - len_deno - 1), device=device),
+            ],
+            dim=1,
+        )
 
-        denominator = torch.bmm(expanded_dw.abs().unsqueeze(1), xps).squeeze(
-            1)  # Shape: (group, B * L * D_per_group)
+        denominator = torch.bmm(expanded_dw.abs().unsqueeze(1), xps).squeeze(1)  # Shape: (group, B * L * D_per_group)
 
         # Compute the rational function result
         result = numerator.div(denominator)
 
         # Reshape and reorder to match original x shape
-        result = result.view(group, B, L, D_per_group).permute(
-            1, 2, 0, 3).contiguous()  # Shape: (B, L, group, D_per_group)
+        result = (
+            result.view(group, B, L, D_per_group).permute(1, 2, 0, 3).contiguous()
+        )  # Shape: (B, L, group, D_per_group)
         result = result.view(B, L, D)  # Shape: (B, L, D)
-        
+
     elif dim == 4:
-        
+
         B, L, H, D = x.shape
         len_num = weight_numerator.size(1)
         len_deno = weight_denominator.size(1)
@@ -156,8 +158,9 @@ def Rational_CUDA_A_1DGroup(x, weight_numerator, weight_denominator, group):
         # Group-wise application, ensure D is divisible by the number of groups
         D_per_group = D // group
         # Reshape x to apply each group's parameters separately
-        z = x.view(B, L, H, group, D_per_group).permute(
-            3, 0, 1, 2, 4).contiguous()  # Shape: (group, B, L, H, D_per_group)
+        z = (
+            x.view(B, L, H, group, D_per_group).permute(3, 0, 1, 2, 4).contiguous()
+        )  # Shape: (group, B, L, H, D_per_group)
         # Flatten for group-wise operation
         z = z.view(group, B * L * H * D_per_group)
 
@@ -166,27 +169,31 @@ def Rational_CUDA_A_1DGroup(x, weight_numerator, weight_denominator, group):
         xps = _get_xps(z, len_num, len_deno)
 
         # Compute numerator as a dot product of powers of z and weights
-        numerator = torch.bmm(weight_numerator.unsqueeze(1), xps).squeeze(
-            1)  # Shape: (group, B * L * H * D_per_group)
+        numerator = torch.bmm(weight_numerator.unsqueeze(1), xps).squeeze(1)  # Shape: (group, B * L * H * D_per_group)
 
         # Compute denominator similarly, considering absolute values
-        expanded_dw = torch.cat([
-            # 1 for the constant term of denominator
-            torch.ones(group, 1, device=device),
-            weight_denominator,
-            # Pad with zeros if numerator degree is higher
-            torch.zeros(group, max(0, len_num - len_deno - 1), device=device)
-        ], dim=1)
+        expanded_dw = torch.cat(
+            [
+                # 1 for the constant term of denominator
+                torch.ones(group, 1, device=device),
+                weight_denominator,
+                # Pad with zeros if numerator degree is higher
+                torch.zeros(group, max(0, len_num - len_deno - 1), device=device),
+            ],
+            dim=1,
+        )
 
         denominator = torch.bmm(expanded_dw.abs().unsqueeze(1), xps).squeeze(
-            1)  # Shape: (group, B * L * H * D_per_group)
+            1
+        )  # Shape: (group, B * L * H * D_per_group)
 
         # Compute the rational function result
         result = numerator.div(denominator)
 
         # Reshape and reorder to match original x shape
-        result = result.view(group, B, L, H, D_per_group).permute(
-            1, 2, 3, 0, 4).contiguous()  # Shape: (B, L, H, group, D_per_group)
+        result = (
+            result.view(group, B, L, H, D_per_group).permute(1, 2, 3, 0, 4).contiguous()
+        )  # Shape: (B, L, H, group, D_per_group)
         result = result.view(B, L, H, D)  # Shape: (B, L, H, D)
 
     return result
@@ -212,7 +219,7 @@ class KAT_Group_Torch(nn.Module):
         """
         Initialize weights from a JSON file based on the specified mode."""
         cfd = os.path.dirname(os.path.realpath(__file__))
-        with open(f'{cfd}/init.json') as json_file:
+        with open(f"{cfd}/init.json") as json_file:
             data = json.load(json_file)
         return data
 
@@ -225,24 +232,19 @@ class KAT_Group_Torch(nn.Module):
         """
         cfd = os.path.dirname(os.path.realpath(__file__))
         try:
-            with open(f'{cfd}/init.json') as json_file:
+            with open(f"{cfd}/init.json") as json_file:
                 data = json.load(json_file)
             weight_numerator = torch.tensor(data[mode]["init_w_numerator"])
             weight_numerator = torch.cat([weight_numerator]).view(1, -1)
             weight_denominator = torch.tensor(data[mode]["init_w_denominator"])
-            weight_denominator = torch.cat(
-                [weight_denominator]*self.num_groups).view(self.num_groups, -1)
+            weight_denominator = torch.cat([weight_denominator] * self.num_groups).view(self.num_groups, -1)
 
             if self.datatype == "float":
-                self.weight_numerator = nn.Parameter(
-                    torch.FloatTensor(weight_numerator), requires_grad=True)
-                self.weight_denominator = nn.Parameter(
-                    torch.FloatTensor(weight_denominator), requires_grad=True)
+                self.weight_numerator = nn.Parameter(torch.FloatTensor(weight_numerator), requires_grad=True)
+                self.weight_denominator = nn.Parameter(torch.FloatTensor(weight_denominator), requires_grad=True)
             elif self.datatype == "double":
-                self.weight_numerator = nn.Parameter(
-                    torch.DoubleTensor(weight_numerator), requires_grad=True)
-                self.weight_denominator = nn.Parameter(
-                    torch.DoubleTensor(weight_denominator), requires_grad=True)
+                self.weight_numerator = nn.Parameter(torch.DoubleTensor(weight_numerator), requires_grad=True)
+                self.weight_denominator = nn.Parameter(torch.DoubleTensor(weight_denominator), requires_grad=True)
             else:
                 raise ValueError("Invalid datatype. Choose 'float' or 'double'.")
 
@@ -261,7 +263,9 @@ class KAT_Group_Torch(nn.Module):
         Returns:
             Tensor: Processed tensor.
         """
-        assert input.dim() == 2 or input.dim() == 3 or input.dim() == 4, "Input tensor must be 2D or 3D or 4D. Of size (batch, length) or (batch, length, channels) or (batch, length, height, channels)."
+        assert (
+            input.dim() == 2 or input.dim() == 3 or input.dim() == 4
+        ), "Input tensor must be 2D or 3D or 4D. Of size (batch, length) or (batch, length, channels) or (batch, length, height, channels)."
         # torch.Size([1, 256, 6, 256])
 
         # select the first group, and repeat the weights for all groups
@@ -275,4 +279,4 @@ class KAT_Group_Torch(nn.Module):
         Returns:
             str: String representation of the module's configuration.
         """
-        return f'num_groups={self.num_groups}, order={self.order}'
+        return f"num_groups={self.num_groups}, order={self.order}"

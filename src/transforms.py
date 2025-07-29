@@ -1,7 +1,6 @@
 import os
 
 import numpy as np
-import torch
 import itertools
 
 
@@ -17,12 +16,7 @@ class AugLogInvariants:
         return (n * (n + 1)) // 2
 
     def log_lorentz_product(self, p1: np.ndarray, p2: np.ndarray) -> np.ndarray:
-        prod = (
-            p1[..., 0] * p2[..., 0]
-            - p1[..., 1] * p2[..., 1]
-            - p1[..., 2] * p2[..., 2]
-            - p1[..., 3] * p2[..., 3]
-        )
+        prod = p1[..., 0] * p2[..., 0] - p1[..., 1] * p2[..., 1] - p1[..., 2] * p2[..., 2] - p1[..., 3] * p2[..., 3]
         return np.log(prod)
 
     def get_log_invariants(self, features: np.ndarray) -> np.ndarray:
@@ -138,13 +132,12 @@ class AddRelGaussNoise(object):
     """
     Add Gaussian noise to the amplitudes
         mean: mean of the Gaussian distribution
-        std: standard deviation of the Gaussian distribution
         noise_fraction: noise scaling relative to amps
     """
 
     def __init__(self, mean, noise_fraction):
         self.mean = mean
-        self.std = noise_fraction
+        self.noise_fraction = noise_fraction
 
     def __call__(self, features, amps, rev=False, is_sigma=False, sigmas2=None):
         if rev:
@@ -153,8 +146,6 @@ class AddRelGaussNoise(object):
             else:
                 return features, amps
         else:
-            noise = np.random.normal(
-                loc=self.mean, scale=(self.std * amps), size=amps.shape
-            )
+            noise = np.random.normal(loc=self.mean, scale=(self.noise_fraction * amps), size=amps.shape)
             amps += noise
             return features, amps

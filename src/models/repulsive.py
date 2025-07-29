@@ -6,14 +6,18 @@ import torch.nn as nn
 from models.base_regressor import BaseRegressor
 import networks as networks
 
+
 class RepulsiveEnsemble(BaseRegressor):
     """
     Class which trains a repulsive ensemble
     """
+
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
 
-    def define_model(self, ):
+    def define_model(
+        self,
+    ):
         """
         Build the network
         """
@@ -30,11 +34,11 @@ class RepulsiveEnsemble(BaseRegressor):
             return getattr(networks, net)(self.params).to(self.device)
         except AttributeError:
             raise NotImplementedError(f"build_model: Network class {net} not recognised")
-    
+
     def train_one_epoch(self):
         # create list to save train_loss
         train_losses = np.array([])
-        
+
         # iterate batch wise over input
         for batch_id, x in enumerate(self.train_loader):
 
@@ -52,22 +56,21 @@ class RepulsiveEnsemble(BaseRegressor):
                     self.scheduler.step()
             else:
                 print(f"train_model: Unstable loss. Skipped backprop for epoch {self.epoch}, batch_id {batch_id}")
-            
+
             if self.log:
-                self.logger.add_scalar("train_losses", loss.item(), 
-                                       batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
+                self.logger.add_scalar(
+                    "train_losses", loss.item(), batch_id + len(self.train_losses_epoch) * self.n_trainbatches
+                )
                 for key, val in d_results.items():
-                    self.logger.add_scalar(key, val, 
-                                        batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
+                    self.logger.add_scalar(key, val, batch_id + len(self.train_losses_epoch) * self.n_trainbatches)
 
         self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
         self.train_losses = np.concatenate([self.train_losses, train_losses], axis=0)
         if self.log:
             self.logger.add_scalar("train_losses_epoch", self.train_losses_epoch[-1], self.epoch)
             if self.use_scheduler:
-                self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
-                                       self.epoch)
-                
+                self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0], self.epoch)
+
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -76,28 +79,32 @@ class RepulsiveEnsemble(BaseRegressor):
         features, truth = self.add_channels(features, truth)
 
         pred = self.net(features)
-        if self.params.get('no_stoch', False):
-            mu = pred[:,:,0]
+        if self.params.get("no_stoch", False):
+            mu = pred[:, :, 0]
             logsigma2 = torch.zeros_like(mu)
         else:
-            mu, logsigma2 = pred[:,:,0], pred[:,:,1]
+            mu, logsigma2 = pred[:, :, 0], pred[:, :, 1]
 
         logsigma2 = logsigma2.clip(self.NBOUND, 11)
-        reco = (mu - truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant
+        reco = (mu - truth.squeeze()) ** 2
+        amp_loss = 0.5 * (reco / logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi)  # constant
         # repulsive term
         k = self.kernel(amp_loss, amp_loss.detach(), sigma=self.h)
-        
+
         amp_mean, amp_std = amp_loss.mean(dim=1), amp_loss.std(dim=1)
         loss = torch.sum(amp_mean + self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1), dim=0)
 
-        loss_w = 1/(2*self.n_traindata*self.prior_width)*self.weight_norm(self.net)
+        loss_w = 1 / (2 * self.n_traindata * self.prior_width) * self.weight_norm(self.net)
         loss += loss_w
-        d_result = {'reco': reco.mean().item(), 'logsigma2': logsigma2.mean().item(),
-                    'logl': amp_loss.mean().item(), 'l2_norm': loss_w.item()} #TODO: add evaluation for ensemble
+        d_result = {
+            "reco": reco.mean().item(),
+            "logsigma2": logsigma2.mean().item(),
+            "logl": amp_loss.mean().item(),
+            "l2_norm": loss_w.item(),
+        }  # TODO: add evaluation for ensemble
         return loss, d_result
 
-    def get_inputs(self, x):#TODO: add weights if needed
+    def get_inputs(self, x):  # TODO: add weights if needed
         features = x[0]
         amplitude = x[1]
         return features, amplitude
@@ -106,11 +113,11 @@ class RepulsiveEnsemble(BaseRegressor):
     def pred_batch(self, x):
         features, amps = self.get_inputs(x)
         features, _ = self.add_channels(features, amps)
-        
+
         pred = self.net(features)
-        
+
         # approx map output
-        pred = pred[:,:,0].mean(dim=0)
+        pred = pred[:, :, 0].mean(dim=0)
         return pred.cpu().numpy(), amps.cpu().numpy()
 
     @torch.inference_mode()
@@ -123,22 +130,22 @@ class RepulsiveEnsemble(BaseRegressor):
             features, truth_wch = self.add_channels(features, truth)
 
             pred = self.net(features)
-            if self.params.get('no_stoch', False):
-                mu = pred[:,:,0]
+            if self.params.get("no_stoch", False):
+                mu = pred[:, :, 0]
                 logsigma2 = torch.zeros_like(mu)
             else:
-                mu, logsigma2 = pred[:,:,0], pred[:,:,1]
-            
+                mu, logsigma2 = pred[:, :, 0], pred[:, :, 1]
+
             logsigma2 = logsigma2.clip(self.NBOUND, 11)
             sigmas2 = torch.exp(logsigma2)
-            
+
             amps_true = np.append(amps_true, truth.detach().cpu().numpy())
             mean = np.append(mean, mu.detach().cpu().numpy().T, axis=0)
             sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy().T, axis=0)
 
         print("shape of predictions: ", mean.shape)
         return mean, sigmas2_list, amps_true
-    
+
     def add_channels(self, features, truth):
         dims_f = features.shape
         dims_a = truth.shape
@@ -149,16 +156,15 @@ class RepulsiveEnsemble(BaseRegressor):
     def kernel(self, x, y, sigma=None):
         "RBF kernel with median estimator"
         channels = len(x)
-        dnorm2 = (x.reshape(channels,1,-1) - y.reshape(1,channels,-1)).square().sum(dim=2)
+        dnorm2 = (x.reshape(channels, 1, -1) - y.reshape(1, channels, -1)).square().sum(dim=2)
         if sigma is None:
             sigma = torch.quantile(dnorm2.detach(), 0.5) / (2 * math.log(channels + 1))
-        else: 
+        else:
             sigma = sigma
-        return torch.exp(- dnorm2 / (2*sigma))
+        return torch.exp(-dnorm2 / (2 * sigma))
 
     def weight_norm(self, net):
         norm = 0
         for param in net.parameters():
-            norm += (param ** 2).sum()
+            norm += (param**2).sum()
         return norm
-
