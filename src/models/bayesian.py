@@ -95,8 +95,8 @@ class Bayesian(BaseRegressor):
         kl_loss = self.get_kl()/self.n_traindata
         loss = torch.mean(amp_loss) + kl_loss
 
-        d_result = {'kl': kl_loss.item(), 'reco': reco.mean().item(), 
-                    'logl': amp_loss.mean().item(), 'logsigma2': logsigma2.mean().item()}
+        d_result = {'kl': kl_loss, 'reco': reco.mean(), 
+                    'logl': amp_loss.mean(), 'logsigma2': logsigma2.mean()}
         return loss, d_result
 
     def get_inputs(self, x):#TODO: add weights if needed

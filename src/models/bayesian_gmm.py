@@ -106,8 +106,8 @@ class GaussianMixtureBNN(Bayesian):
         loss = loss_nll + loss_kld / self.n_traindata
 
         d_result = {
-            "kl": loss_kld.item(),
-            "logl": loss_nll.item(),
+            "kl": loss_kld,
+            "logl": loss_nll,
         }
         return loss, d_result
 
