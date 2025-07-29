@@ -1,6 +1,16 @@
-# Accurate surrogate amplitudes with calibrated uncertainties
-This is the original repository for **Accurate surrogate amplitudes with calibrated uncertainties** (arXiv:2412.12069).
+<div align="center">
+    
+## Accurate surrogate amplitudes with calibrated uncertainties
 
+<p align="center">
+<a href="https://arxiv.org/abs/2412.12069"><img alt="Arxiv" src="https://img.shields.io/badge/arXiv-2412.12069-b31b1b.svg"></a>
+<a href="https://github.com/psf/black"><img alt="Code style: black" src="https://img.shields.io/badge/Code%20Style-Black-black.svg?labelColor=gray"></a>
+<a href="https://pytorch.org"><img alt="pytorch" src="https://img.shields.io/badge/PyTorch_2.0+-ee4c2c?logo=pytorch&logoColor=white"></a>
+</p>
+
+</div>
+
+This is the original repository for the **Accurate surrogate amplitudes with calibrated uncertainties** (2412.12069) paper.
 
 ## Getting Started
 
