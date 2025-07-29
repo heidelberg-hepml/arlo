@@ -1,6 +1,6 @@
 #Dataset
-run_name: 'DSI_het_01'
-file_path: '/remote/gpu03/luebbe/amplitudes/datasets/gg2aag.npy'
+run_name: 'MLP_DSI'
+file_path: 'data/gg2aag.npy'
 split_fractions: [0.7,0.2,0.1]
 batch_size: 1024
 no_stoch: False
@@ -10,7 +10,7 @@ bayesian: False
 repulsive: False
 prior_width: 1
 transforms: {
-  AugLogInvariants: {}, # only usefull for DSI?
+  AugLogInvariants: {},
   LogAmp: {},
   StandardizeFromFile: {model_dir: ''},
     }
@@ -29,17 +29,12 @@ dropout: 0.
 n_epochs: 600
 #cycle_epochs: 100
 
-# cut-off reduce outliers in the amplitudes
-# cut_off parameter specifies how much we keep (in %)
-cut_off: 90.
-
 # Model
 model: MLP
 network: DSI
-hidden_dim: [128, 128, 128, 128] # used in there paper
-activation: 'gelu' # used in there paper
+hidden_dim: [128, 128, 128, 128]
+activation: 'gelu'
 
 #Validation
 val_interval: 5
 predict: True
-n_sample: 2 # Not sure what it does?

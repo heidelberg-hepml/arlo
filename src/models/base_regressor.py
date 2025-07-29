@@ -185,7 +185,6 @@ class BaseRegressor(nn.Module):
             )
             print("preds_test: ", preds_test.shape)
             self.statistics()
-            # self.cut_data(preds_test, sigma2s_test, amps_test)
 
             print("predicting: start prediction for the training dataset")
             preds_train, sigma2s_syst_train, sigmas2_stat_train, sigmas2_tot_train, amps_train = self.predict_werrors(
@@ -465,41 +464,3 @@ class BaseRegressor(nn.Module):
         # self.epoch = state_dicts.get("epoch", 0)
         # self.optim.load_state_dict(state_dicts["opt"])
         self.net.to(self.device)
-
-    def cut_data(
-        self, preds_list, sigma2s_list, amps_list,
-    ):
-        amps = amps_list
-        preds = np.mean(preds_list, axis=1)
-        sigma2s = np.mean(sigma2s_list, axis=1)
-        preds_sorted = np.sort(preds)
-        idx_sorted = np.argsort(preds)
-
-        amps_sorted = amps[idx_sorted]
-        sigma2s_sorted = sigma2s[idx_sorted]
-        preds_list_sorted = preds_list[idx_sorted]
-
-        # Define the percentage to cut
-        cut_off = self.params.get("cut_off", 100)
-        cutoff_index = int(len(preds_sorted) * (cut_off / 100))
-
-        # Slice the array to get the desired portion
-        preds_cut = preds_sorted[:cutoff_index]
-        sigma2s_cut = sigma2s_sorted[:cutoff_index]
-        amps_cut = amps_sorted[:cutoff_index]
-        preds_list_cut = preds_list_sorted[:cutoff_index]
-
-        sigma_stat = np.std(preds_list_cut, axis=1)
-        sigma_syst = np.sqrt(sigma2s_cut)
-        sigma_tot = np.sqrt(sigma_stat ** 2 + sigma_syst ** 2)
-
-        print("cut-off values with a cut-off after", cut_off, "%.")
-        print(len(preds_cut))
-        print("mean sig syst: ", np.mean(sigma_syst))
-        print("mean sig stat: ", np.mean(sigma_stat))
-        print("mean sig tot: ", np.mean(sigma_tot))
-        print("mean preds: ", np.mean(preds_cut))
-        print("relative uncertainties: ")
-        print("mean sig syst / amps: ", np.mean(sigma_syst / preds_cut))
-        print("mean sig stat / amps: ", np.mean(sigma_stat / preds_cut))
-        print("mean sig tot / amps: ", np.mean(sigma_tot / preds_cut))

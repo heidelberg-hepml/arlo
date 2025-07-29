@@ -1,6 +1,6 @@
 #Dataset
-run_name: 'bay_121_standard'
-file_path: '/Users/nina/Documents/Projects/ML/ARLO/amplitudes/gg2aag.npy'
+run_name: 'bnn'
+file_path: 'data/gg2aag.npy'
 split_fractions: [0.1,0.2,0.1]
 batch_size: 1024
 no_stoch: False

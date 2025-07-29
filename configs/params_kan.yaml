@@ -1,6 +1,6 @@
 #Dataset
 run_name: 'KAN'
-file_path: '/remote/gpu03/luebbe/amplitudes/datasets/gg2aag.npy'
+file_path: 'data/gg2aag.npy'
 splitting_fractions: [0.7,0.2,0.1]
 batch_size: 1024
 no_stoch: False
@@ -32,7 +32,7 @@ model: MLP
 network: SimpleKAN
 hidden_dim: [64, 64, 64]
 grid_size: 10
-activation: 'KAN' # used in there paper
+activation: 'KAN'
 num_groups: 1
 
 #Validation
