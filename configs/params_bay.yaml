@@ -1,6 +1,6 @@
 #Dataset
 run_name: 'bay_121_standard'
-file_path: '/remote/pi102b/luebbe/amplitudes/datasets/gg2aag.npy'
+file_path: '/Users/nina/Documents/Projects/ML/ARLO/amplitudes/gg2aag.npy'
 split_fractions: [0.1,0.2,0.1]
 batch_size: 1024
 no_stoch: False
@@ -34,6 +34,7 @@ network: SimpleMLP
 bay_prior_prec: 1.0
 bay_std_init: -9.0
 hidden_dim: [128, 128, 128]
+bayesian_output_layer: true
 
 #Validation
 val_interval: 5
