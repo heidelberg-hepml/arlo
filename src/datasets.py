@@ -7,27 +7,47 @@ from utils import *
 from transforms import *
 
 
-def get_loaders(numpy_file, split_fractions, batch_size, transforms, device="cpu", shuffle=True):
+def get_loaders(
+    numpy_file, split_fractions, batch_size, transforms, device="cpu", shuffle=True, run_dir=None, num_workers=0,
+):
 
     print("Dict of preprocessing is: ")
     print(transforms)
 
     train_dataset = ARLODataset(
-        numpy_file, split_fractions=split_fractions, transform=transforms, split="train", device=device
+        numpy_file,
+        split_fractions=split_fractions,
+        transform=transforms,
+        split="train",
+        device=device,
+        run_dir=run_dir,
     )
 
     test_dataset = ARLODataset(
-        numpy_file, split_fractions=split_fractions, transform=transforms, split="test", device=device
+        numpy_file, split_fractions=split_fractions, transform=transforms, split="test", device=device, run_dir=run_dir,
     )
 
     val_dataset = ARLODataset(
-        numpy_file, split_fractions=split_fractions, transform=transforms, split="valid", device=device
+        numpy_file,
+        split_fractions=split_fractions,
+        transform=transforms,
+        split="valid",
+        device=device,
+        run_dir=run_dir,
     )
 
-    train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=shuffle)
-    train_noshuffle_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=False)
-    test_dataloader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
-    val_dataloader = DataLoader(val_dataset, batch_size=batch_size, shuffle=shuffle)
+    train_dataloader = DataLoader(
+        train_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, collate_fn=lambda x: x
+    )
+    train_noshuffle_dataloader = DataLoader(
+        train_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers, collate_fn=lambda x: x
+    )
+    test_dataloader = DataLoader(
+        test_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers, collate_fn=lambda x: x
+    )
+    val_dataloader = DataLoader(
+        val_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, collate_fn=lambda x: x
+    )
 
     print("Train dataloader of shape: ", train_dataset.features.shape)
     print("Test dataloader of shape: ", test_dataset.features.shape)
@@ -47,7 +67,9 @@ class ARLODataset(Dataset):
 
     """
 
-    def __init__(self, numpy_file, split_fractions=[0.7, 0.2, 0.1], transform=None, split=None, device="cpu"):
+    def __init__(
+        self, numpy_file, split_fractions=[0.7, 0.2, 0.1], transform=None, split=None, device="cpu", run_dir=None,
+    ):
 
         self.data = np.load(numpy_file)
         self.features, self.amps = self.data[:, :-1], self.data[:, -1:]
@@ -57,8 +79,8 @@ class ARLODataset(Dataset):
             for fn in self.transform:
                 self.features, self.amps = fn(self.features, self.amps)
 
-        self.features = torch.tensor(self.features, dtype=torch.get_default_dtype()).to(device)
-        self.amps = torch.tensor(self.amps, dtype=torch.get_default_dtype()).to(device)
+        self.features = torch.tensor(self.features, dtype=torch.get_default_dtype(), device=device)
+        self.amps = torch.tensor(self.amps, dtype=torch.get_default_dtype(), device=device)
 
         total_size = len(self.features)
         trn_size = int(split_fractions[0] * total_size)
@@ -82,3 +104,8 @@ class ARLODataset(Dataset):
 
     def __getitem__(self, idx):
         return self.features[idx], self.amps[idx]
+
+    def __getitems__(self, idx):
+        sample_feat = self.features[idx]
+        sample_amps = self.amps[idx]
+        return sample_feat, sample_amps
