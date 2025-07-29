@@ -20,13 +20,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
         self.num_mixtures = self.params.get("num_mixtures", 3)
         self.use_modes = self.params.get("use_modes", True)
 
-    def log_likelihood(
-        self,
-        x: Tensor,
-        mus: Tensor,
-        log_sigma2s: Tensor,
-        alphas: Tensor,
-    ) -> Tensor:
+    def log_likelihood(self, x: Tensor, mus: Tensor, log_sigma2s: Tensor, alphas: Tensor,) -> Tensor:
         """
         Logarithm of the probability density of a Gaussian mixture distribution (log-likelihood).
         This construction uses the log-sum-exp method from PyTorch which is numerically
@@ -46,9 +40,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
         # calculate one-dimensional negative log-Gaussians
         # neg_log_gauss = -log(Gauss(mu_i, sigma_i))
         log_sigma2s = log_sigma2s.clamp(self.NBOUND, 11)
-        neg_log_gauss = (mus - x) ** 2 / (
-            2.0 * torch.exp(log_sigma2s)
-        ) + 0.5 * log_sigma2s
+        neg_log_gauss = (mus - x) ** 2 / (2.0 * torch.exp(log_sigma2s)) + 0.5 * log_sigma2s
         neg_log_gauss += 0.5 * np.log(2.0 * np.pi)  # constant
 
         # log_prob_components = -neg_log_gauss_i + log(alpha_i)
@@ -61,11 +53,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
 
         return log_likelihood
 
-    def neg_log_likelihood_and_kernel(
-        self,
-        x: Tensor,
-        targets: Tensor,
-    ) -> Tuple[Tensor, Tensor]:
+    def neg_log_likelihood_and_kernel(self, x: Tensor, targets: Tensor,) -> Tuple[Tensor, Tensor]:
 
         # compute output of BNN
         outputs = self.normalized_net(x)  # feed data through network
@@ -77,9 +65,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
         neg_log_likelihood = -self.log_likelihood(targets, mus, log_sigma2s, alphas)
 
         k = self.kernel(neg_log_likelihood, neg_log_likelihood.detach(), sigma=self.h)
-        kernel_loss = (
-            self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1)
-        )
+        kernel_loss = self.beta / self.n_traindata * (k.sum(dim=1) / k.detach().sum(dim=1) - 1)
 
         # average over batch_dim only
         mean_likelihood = torch.mean(neg_log_likelihood, dim=1)
@@ -94,14 +80,10 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
         features, truth = self.add_channels(features, truth)
 
         # Get the individual losses
-        loss_nll_ch, loss_kernel_ch = self.neg_log_likelihood_and_kernel(
-            features, truth
-        )
+        loss_nll_ch, loss_kernel_ch = self.neg_log_likelihood_and_kernel(features, truth)
         loss_nll = torch.sum(loss_nll_ch, dim=0)
         loss_kernel = torch.sum(loss_kernel_ch, dim=0)
-        loss_l2 = (
-            1 / (2 * self.n_traindata * self.prior_width) * self.weight_norm(self.net)
-        )
+        loss_l2 = 1 / (2 * self.n_traindata * self.prior_width) * self.weight_norm(self.net)
 
         # sum all up
         loss = loss_nll + loss_kernel + loss_l2
@@ -154,9 +136,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
             amps_true = np.append(amps_true, truth.detach().cpu().numpy())
             means = np.append(means, mean_gmm.detach().cpu().numpy().T, axis=0)
             modes = np.append(modes, mode_gmm.detach().cpu().numpy().T, axis=0)
-            sigmas2_list = np.append(
-                sigmas2_list, sigma2s_gmm.detach().cpu().numpy().T, axis=0
-            )
+            sigmas2_list = np.append(sigmas2_list, sigma2s_gmm.detach().cpu().numpy().T, axis=0)
 
         if self.use_modes:
             print("shape of predictions: ", modes.shape)
@@ -180,7 +160,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
         # variance(mixture) = sum_i alpha_i*var_i + sum_i alpha_i*mu_i^2 + sum_i alpha_i*mu_i
         #                   = sum_i alpha_i*var_i + sum_i alpha_i*mu_i^2 + mean
         sigma_stoch2 = torch.sum(alphas * sigma2s, axis=-1)
-        sigma_stoch2 += torch.sum(alphas * mus**2, axis=-1)
+        sigma_stoch2 += torch.sum(alphas * mus ** 2, axis=-1)
         sigma_stoch2 -= self.gmm_mean(alphas, mus) ** 2
 
         return sigma_stoch2
@@ -210,9 +190,7 @@ class GaussianMixtureRepulsive(RepulsiveEnsemble):
         alphas_reshaped = alphas[:, :, None, :]
 
         # compute negative log-likelihood (NLL)
-        neg_log_likelihood = -self.log_likelihood(
-            x_test_reshaped, mus_reshaped, logsigma2s_reshaped, alphas_reshaped
-        )
+        neg_log_likelihood = -self.log_likelihood(x_test_reshaped, mus_reshaped, logsigma2s_reshaped, alphas_reshaped)
 
         # choose x-point with largest likelihood value (= smallest NLL value)
         idxs = torch.argmin(neg_log_likelihood, dim=-1, keepdim=True)

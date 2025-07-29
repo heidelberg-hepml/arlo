@@ -8,26 +8,28 @@ from models.base_regressor import BaseRegressor
 import networks as networks
 from vblinear import VBLinear
 
+
 class Bayesian(BaseRegressor):
     """
     Class which trains a Bayesian neural network
     """
+
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
 
-    def define_model(self, ):
+    def define_model(self,):
         """
         Build the network
         """
         net = self.params.get("network", "Mlp")
-        print("INFO: prior precision in bayesian layers set to ", self.params.get('bay_prior_prec', 1.0))
-        print("INFO: std initialization of weights in bayesian layers set to ", self.params.get('bay_std_init', -9.0))
+        print("INFO: prior precision in bayesian layers set to ", self.params.get("bay_prior_prec", 1.0))
+        print("INFO: std initialization of weights in bayesian layers set to ", self.params.get("bay_std_init", -9.0))
         self.bayesian_layers = []
         try:
             net = getattr(networks, net)(self.params).to(self.device)
         except AttributeError:
             raise NotImplementedError(f"build_model: Network class {net} not recognised")
-        
+
         for _, module in net.named_modules():
             if isinstance(module, VBLinear):
                 self.bayesian_layers.append(module)
@@ -38,9 +40,9 @@ class Bayesian(BaseRegressor):
     def train_one_epoch(self):
         # create list to save train_loss
         train_losses = np.array([])
-        #kl_term = np.array([])
-        #reco = np.array([])
-        
+        # kl_term = np.array([])
+        # reco = np.array([])
+
         self.enable_map()
         # iterate batch wise over input
         for batch_id, x in enumerate(self.train_loader):
@@ -59,22 +61,21 @@ class Bayesian(BaseRegressor):
                     self.scheduler.step()
             else:
                 print(f"train_model: Unstable loss. Skipped backprop for epoch {self.epoch}, batch_id {batch_id}")
-            
+
             if self.log:
-                self.logger.add_scalar("train_losses", loss.item(), 
-                                       batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
+                self.logger.add_scalar(
+                    "train_losses", loss.item(), batch_id + len(self.train_losses_epoch) * self.n_trainbatches
+                )
                 for key, val in d_results.items():
-                    self.logger.add_scalar(key, val, 
-                                        batch_id + len(self.train_losses_epoch)*self.n_trainbatches)
+                    self.logger.add_scalar(key, val, batch_id + len(self.train_losses_epoch) * self.n_trainbatches)
 
         self.train_losses_epoch = np.append(self.train_losses_epoch, train_losses.mean())
         self.train_losses = np.concatenate([self.train_losses, train_losses], axis=0)
         if self.log:
             self.logger.add_scalar("train_losses_epoch", self.train_losses_epoch[-1], self.epoch)
             if self.use_scheduler:
-                self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0],
-                                       self.epoch)
-    
+                self.logger.add_scalar("learning_rate_epoch", self.scheduler.get_last_lr()[0], self.epoch)
+
     def batch_loss(self, x):
         """
         take the input features and predict the amplitude
@@ -82,35 +83,34 @@ class Bayesian(BaseRegressor):
         features, truth = self.get_inputs(x)
 
         pred = self.net(features)
-        if self.params.get('no_stoch', False):
-            mu = pred[:,0]
-            logsigma2 = torch.zeros_like(mu) # device = self.device ?
+        if self.params.get("no_stoch", False):
+            mu = pred[:, 0]
+            logsigma2 = torch.zeros_like(mu)  # device = self.device ?
         else:
-            mu, logsigma2 = pred[:,0], pred[:,1]
+            mu, logsigma2 = pred[:, 0], pred[:, 1]
 
         logsigma2 = logsigma2.clamp(self.NBOUND, 11)
 
-        reco = (mu-truth.squeeze())**2
-        amp_loss = 0.5*(reco/logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi) # constant
-        kl_loss = self.get_kl()/self.n_traindata
+        reco = (mu - truth.squeeze()) ** 2
+        amp_loss = 0.5 * (reco / logsigma2.exp() + logsigma2) + 0.5 * np.log(2.0 * np.pi)  # constant
+        kl_loss = self.get_kl() / self.n_traindata
         loss = torch.mean(amp_loss) + kl_loss
 
-        d_result = {'kl': kl_loss, 'reco': reco.mean(), 
-                    'logl': amp_loss.mean(), 'logsigma2': logsigma2.mean()}
+        d_result = {"kl": kl_loss, "reco": reco.mean(), "logl": amp_loss.mean(), "logsigma2": logsigma2.mean()}
         return loss, d_result
 
-    def get_inputs(self, x):#TODO: add weights if needed
+    def get_inputs(self, x):  # TODO: add weights if needed
         features = x[0]
         amplitude = x[1]
         return features, amplitude
 
     @torch.inference_mode()
-    def pred_batch(self, x): # features in network, amps: target/truth
+    def pred_batch(self, x):  # features in network, amps: target/truth
         features, amps = self.get_inputs(x)
 
         self.enable_map()
         pred = self.net(features)
-        mu, logsigma2 = pred[:,0], pred[:,1]  
+        mu, logsigma2 = pred[:, 0], pred[:, 1]
 
         return mu.cpu().numpy(), amps.cpu().numpy()
 
@@ -141,7 +141,9 @@ class Bayesian(BaseRegressor):
             layer.reset_random()
 
     @torch.inference_mode()
-    def get_preds_sigmas(self, data_loader, ):
+    def get_preds_sigmas(
+        self, data_loader,
+    ):
         """
         Calculating mean and standard deviation per batch
         """
@@ -149,7 +151,7 @@ class Bayesian(BaseRegressor):
         # get number of samples
         N_samp = self.params.get("n_sample", 1)
         for _ in range(N_samp):  # Loop over samples
-            self.reset_random() # straightforward way to get a different random sample from the bnn
+            self.reset_random()  # straightforward way to get a different random sample from the bnn
             # only loop for dataloader
             mean = np.array([])
             amps_true = np.array([])
@@ -158,27 +160,27 @@ class Bayesian(BaseRegressor):
             for batch_id, x in enumerate(data_loader):
                 # calculate prediction similar to pred_batch function
                 features, amp_batch = self.get_inputs(x)
-    
+
                 pred_batch = self.net(features)
 
-                if self.params.get('no_stoch', False):
-                    mu = pred_batch[:,0]
+                if self.params.get("no_stoch", False):
+                    mu = pred_batch[:, 0]
                     logsigma2 = torch.zeros_like(mu)
                 else:
-                    mu, logsigma2 = pred_batch[:,0], pred_batch[:,1]
+                    mu, logsigma2 = pred_batch[:, 0], pred_batch[:, 1]
 
                 logsigma2 = logsigma2.clip(self.NBOUND, 11)
                 sigmas2 = torch.exp(logsigma2)
- 
+
                 amps_true = np.append(amps_true, amp_batch.detach().cpu().numpy())
                 mean = np.append(mean, mu.detach().cpu().numpy())
                 sigmas2_list = np.append(sigmas2_list, sigmas2.detach().cpu().numpy())
-            
+
             all_amps_mean.append(mean)
             all_amps_sigmas2.append(sigmas2_list)
 
         mean_amps = np.stack(all_amps_mean, axis=1)
         sigmas2_syst = np.stack(all_amps_sigmas2, axis=1)
- 
+
         print("shape of predictions: ", mean_amps.shape)
-        return mean_amps, sigmas2_syst, amps_true    
+        return mean_amps, sigmas2_syst, amps_true

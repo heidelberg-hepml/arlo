@@ -27,13 +27,7 @@ class GaussianMixtureBNN(Bayesian):
         self.num_mixtures = self.params.get("num_mixtures", 3)
         self.use_modes = self.params.get("use_modes", True)
 
-    def log_likelihood(
-        self,
-        x: Tensor,
-        mus: Tensor,
-        log_sigma2s: Tensor,
-        alphas: Tensor,
-    ) -> Tensor:
+    def log_likelihood(self, x: Tensor, mus: Tensor, log_sigma2s: Tensor, alphas: Tensor,) -> Tensor:
         """
         Logarithm of the probability density of a Gaussian mixture distribution (log-likelihood).
         This construction uses the log-sum-exp method from PyTorch which is numerically
@@ -67,9 +61,7 @@ class GaussianMixtureBNN(Bayesian):
         # calculate one-dimensional negative log-Gaussians
         # neg_log_gauss = -log(Gauss(mu_i, sigma_i))
         log_sigma2s = log_sigma2s.clamp(self.NBOUND, 11)
-        neg_log_gauss = (mus - x) ** 2 / (
-            2.0 * torch.exp(log_sigma2s)
-        ) + 0.5 * log_sigma2s
+        neg_log_gauss = (mus - x) ** 2 / (2.0 * torch.exp(log_sigma2s)) + 0.5 * log_sigma2s
         neg_log_gauss += 0.5 * np.log(2.0 * np.pi)  # constant
 
         # log_prob_components = -neg_log_gauss_i + log(alpha_i)
@@ -91,9 +83,7 @@ class GaussianMixtureBNN(Bayesian):
         log_sigma2s = outputs[:, 1 * self.num_mixtures : 2 * self.num_mixtures]
         alphas = outputs[:, 2 * self.num_mixtures :]
 
-        neg_log_likelihood = -self.log_likelihood(
-            targets, mus, log_sigma2s, alphas
-        )
+        neg_log_likelihood = -self.log_likelihood(targets, mus, log_sigma2s, alphas)
         return torch.mean(neg_log_likelihood)  # average over batch of data
 
     def batch_loss(self, x: Tensor) -> Tuple[Tensor, Tensor]:
@@ -114,13 +104,15 @@ class GaussianMixtureBNN(Bayesian):
     def normalized_net(self, x: Tensor) -> Tensor:
         y = self.net(x)
         alphas = y[:, 2 * self.num_mixtures :]  # mixture weights
-        alphas = alphas.clamp(-20, 11) # avoid NaNs and overflows in training.
+        alphas = alphas.clamp(-20, 11)  # avoid NaNs and overflows in training.
         alphas = nn.Softmax(dim=-1)(alphas)  # normalize mixture weights
         y = y[:, 0 * self.num_mixtures : 2 * self.num_mixtures]
         return torch.cat((y, alphas), axis=1)
 
     @torch.inference_mode()
-    def get_preds_sigmas(self, data_loader, ):
+    def get_preds_sigmas(
+        self, data_loader,
+    ):
         """
         Calculating mean and standard deviation per batch
         """
@@ -128,7 +120,7 @@ class GaussianMixtureBNN(Bayesian):
         # get number of samples
         N_samp = self.params.get("n_sample", 1)
         for _ in range(N_samp):  # Loop over samples
-            self.reset_random() # straightforward way to get a different random sample from the bnn
+            self.reset_random()  # straightforward way to get a different random sample from the bnn
             # only loop for dataloader
             means = np.array([])
             modes = np.array([])
@@ -168,7 +160,7 @@ class GaussianMixtureBNN(Bayesian):
             return pred_modes, sigmas2_syst, amps_true
         else:
             print("shape of predictions: ", preds.shape)
-            return preds, sigmas2_syst, amps_true  
+            return preds, sigmas2_syst, amps_true
 
     def gmm_mean(self, alphas: Tensor, mus: Tensor) -> Tensor:
         # mean of Gaussian mixture distribution is given by
@@ -185,7 +177,7 @@ class GaussianMixtureBNN(Bayesian):
         # variance(mixture) = sum_i alpha_i*var_i + sum_i alpha_i*mu_i^2 + sum_i alpha_i*mu_i
         #                   = sum_i alpha_i*var_i + sum_i alpha_i*mu_i^2 + mean
         sigma_stoch2 = torch.sum(alphas * sigma2s, axis=-1)
-        sigma_stoch2 += torch.sum(alphas * mus**2, axis=-1)
+        sigma_stoch2 += torch.sum(alphas * mus ** 2, axis=-1)
         sigma_stoch2 -= self.gmm_mean(alphas, mus) ** 2
 
         return sigma_stoch2
@@ -212,9 +204,7 @@ class GaussianMixtureBNN(Bayesian):
         alphas_reshaped = alphas[:, None, :]
 
         # compute negative log-likelihood (NLL)
-        neg_log_likelihood = -self.log_likelihood(
-            x_test_reshaped, mus_reshaped, logsigma2s_reshaped, alphas_reshaped
-        )
+        neg_log_likelihood = -self.log_likelihood(x_test_reshaped, mus_reshaped, logsigma2s_reshaped, alphas_reshaped)
 
         # choose x-point with largest likelihood value (= smallest NLL value)
         idxs = torch.argmin(neg_log_likelihood, dim=-1, keepdim=True)

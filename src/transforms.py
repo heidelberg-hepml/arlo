@@ -16,12 +16,7 @@ class AugLogInvariants:
         return (n * (n + 1)) // 2
 
     def log_lorentz_product(self, p1: np.ndarray, p2: np.ndarray) -> np.ndarray:
-        prod = (
-            p1[..., 0] * p2[..., 0]
-            - p1[..., 1] * p2[..., 1]
-            - p1[..., 2] * p2[..., 2]
-            - p1[..., 3] * p2[..., 3]
-        )
+        prod = p1[..., 0] * p2[..., 0] - p1[..., 1] * p2[..., 1] - p1[..., 2] * p2[..., 2] - p1[..., 3] * p2[..., 3]
         return np.log(prod)
 
     def get_log_invariants(self, features: np.ndarray) -> np.ndarray:
@@ -151,8 +146,6 @@ class AddRelGaussNoise(object):
             else:
                 return features, amps
         else:
-            noise = np.random.normal(
-                loc=self.mean, scale=(self.noise_fraction * amps), size=amps.shape
-            )
+            noise = np.random.normal(loc=self.mean, scale=(self.noise_fraction * amps), size=amps.shape)
             amps += noise
             return features, amps

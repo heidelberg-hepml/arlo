@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import atexit
 import shutil
 
+
 class Documenter:
     """ Class that makes network runs self-documenting. All output data including the saved
     model, log file, parameter file and plots are saved into an output folder. """
@@ -27,7 +28,7 @@ class Documenter:
                     now += timedelta(seconds=1)
         else:
             self.basedir = existing_run
-            #self.basedir = os.pathi.join(script_dir, "../results", existing_run)
+            # self.basedir = os.pathi.join(script_dir, "../results", existing_run)
 
         if not read_only:
             self.tee = Tee(self.add_file("log.txt", False))
@@ -51,13 +52,14 @@ class Documenter:
         if add_run_name:
             name_base, name_ext = os.path.splitext(name)
             name = f"{name_base}_{self.run_name}{name_ext}"
-        return os.path.join(self.basedir,name)
+        return os.path.join(self.basedir, name)
 
     def close(self):
         """ Ends redirection of stdout and changes the file permissions of the output folder
         such that other people on the cluster can access the files. """
         self.tee.close()
         os.system("chmod -R 755 " + self.basedir)
+
 
 class Tee(object):
     """ Class to replace stdout and stderr. It redirects all printed data to std_out as well
