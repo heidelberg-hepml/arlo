@@ -8,7 +8,14 @@ from transforms import *
 
 
 def get_loaders(
-    numpy_file, split_fractions, batch_size, transforms, device="cpu", shuffle=True, run_dir=None, num_workers=0,
+    numpy_file,
+    split_fractions,
+    batch_size,
+    transforms,
+    device="cpu",
+    shuffle=True,
+    run_dir=None,
+    num_workers=0,
 ):
 
     print("Dict of preprocessing is: ")
@@ -24,7 +31,12 @@ def get_loaders(
     )
 
     test_dataset = ARLODataset(
-        numpy_file, split_fractions=split_fractions, transform=transforms, split="test", device=device, run_dir=run_dir,
+        numpy_file,
+        split_fractions=split_fractions,
+        transform=transforms,
+        split="test",
+        device=device,
+        run_dir=run_dir,
     )
 
     val_dataset = ARLODataset(
@@ -68,7 +80,13 @@ class ARLODataset(Dataset):
     """
 
     def __init__(
-        self, numpy_file, split_fractions=[0.7, 0.2, 0.1], transform=None, split=None, device="cpu", run_dir=None,
+        self,
+        numpy_file,
+        split_fractions=[0.7, 0.2, 0.1],
+        transform=None,
+        split=None,
+        device="cpu",
+        run_dir=None,
     ):
 
         self.data = np.load(numpy_file)
@@ -99,7 +117,9 @@ class ARLODataset(Dataset):
             self.features = self.features[trn_size + test_size :]
             self.amps = self.amps[trn_size + test_size :]
 
-    def __len__(self,):
+    def __len__(
+        self,
+    ):
         return len(self.amps)
 
     def __getitem__(self, idx):

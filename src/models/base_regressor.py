@@ -50,10 +50,14 @@ class BaseRegressor(nn.Module):
         N_samp = self.params.get("n_sample", 1)
         N_samp_train = self.params.get("n_sample_train", 1)
 
-    def define_model(self,):
+    def define_model(
+        self,
+    ):
         pass
 
-    def prepare_training(self,):
+    def prepare_training(
+        self,
+    ):
         self.train_loader, self.test_loader, self.val_loader, self.train_nos_loader = get_loaders(
             self.params.get("file_path"),
             self.params.get("split_fractions", [0.7, 0.2, 0.1]),
@@ -82,7 +86,7 @@ class BaseRegressor(nn.Module):
             print("train_model: log set to False. No logs will be written")
 
     def set_optimizer(self, steps_per_epoch=1, params=None):
-        """ Initialize optimizer and learning rate scheduling """
+        """Initialize optimizer and learning rate scheduling"""
         if params is None:
             params = self.params
         weight_decay = params.get("weight_decay", 0.0)
@@ -101,7 +105,9 @@ class BaseRegressor(nn.Module):
 
         if lr_sched_mode == "step":
             self.scheduler = torch.optim.lr_scheduler.StepLR(
-                optimizer, step_size=params["lr_decay_epochs"], gamma=params["lr_decay_factor"],
+                optimizer,
+                step_size=params["lr_decay_epochs"],
+                gamma=params["lr_decay_factor"],
             )
         elif lr_sched_mode == "reduce_on_plateau":
             self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
@@ -137,7 +143,9 @@ class BaseRegressor(nn.Module):
         else:
             raise ValueError(f'scheduler f"{lr_sched_mode}" not recognised.')
 
-    def run_training(self,):
+    def run_training(
+        self,
+    ):
         self.prepare_training()
         n_epochs = self.params.get("n_epochs", 100)
 
@@ -172,7 +180,8 @@ class BaseRegressor(nn.Module):
         print("train_model: Saving final model: ", flush=True)
         self.save()
         print(
-            "Best epoch is: ", best_epoch,
+            "Best epoch is: ",
+            best_epoch,
         )
         # predict and plotting
         # load 'best' model
@@ -257,7 +266,9 @@ class BaseRegressor(nn.Module):
         print("median sig tot / amps: ", np.median(sigma_tot / preds))
 
     @torch.inference_mode()
-    def predict(self,):
+    def predict(
+        self,
+    ):
         # TODO: Only the test dataset or everything?
         amps_pred = np.array([])
         amps_true = np.array([])
@@ -323,8 +334,10 @@ class BaseRegressor(nn.Module):
         )
         return mean_amps, sigmas2_stoch, sigmas2_stat, sigmas2_tot, true_amps
 
-    def calibrate(self,):
-        """ Calibrate systematic uncertainties after getting the mean predictions"""
+    def calibrate(
+        self,
+    ):
+        """Calibrate systematic uncertainties after getting the mean predictions"""
         preds_train, amps_train, syst_train, stat_train, tot_train = self.get_stored_preds("train")
         preds_test, amps_test, syst_test, stat_test, tot_test = self.get_stored_preds("test")
 
@@ -363,7 +376,9 @@ class BaseRegressor(nn.Module):
     def get_preds_sigmas(self, data_loader):
         pass
 
-    def plot_all(self,):
+    def plot_all(
+        self,
+    ):
         preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot = self.get_stored_preds("train")
         plots_train = Plots(
             preds_list, amps_list, sigma2s_syst, sigma2s_stat, sigma2s_tot, self.doc, self.params, label="train"
@@ -443,7 +458,7 @@ class BaseRegressor(nn.Module):
             )
 
     def save(self, epoch=""):
-        """ Save the model, and more if needed"""
+        """Save the model, and more if needed"""
         torch.save(
             {  # "opt": self.optim.state_dict(),
                 "net": self.net.state_dict(),
@@ -454,7 +469,7 @@ class BaseRegressor(nn.Module):
         )
 
     def load(self, epoch=""):
-        """ Load the model, and more if needed"""
+        """Load the model, and more if needed"""
         name = self.doc.get_file(f"model{epoch}.pt")
         state_dicts = torch.load(name, map_location=self.device)
         self.net.load_state_dict(state_dicts["net"])

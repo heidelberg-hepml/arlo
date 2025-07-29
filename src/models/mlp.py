@@ -14,7 +14,9 @@ class MLP(BaseRegressor):
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
 
-    def define_model(self,):
+    def define_model(
+        self,
+    ):
         """
         Build the network
         """

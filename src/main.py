@@ -14,13 +14,21 @@ def main():
     parser = argparse.ArgumentParser(description="ArloOnSpot: (N)LO Amplitudes Regression studies")
     parser.add_argument("param_file", help="yaml parameters file")
     parser.add_argument(
-        "-c", "--use_cuda", action="store_true", default=False,
+        "-c",
+        "--use_cuda",
+        action="store_true",
+        default=False,
     )
     parser.add_argument(
-        "-p", "--plot", action="store_true", default=False,
+        "-p",
+        "--plot",
+        action="store_true",
+        default=False,
     )
     parser.add_argument(
-        "-d", "--model_dir", default=None,
+        "-d",
+        "--model_dir",
+        default=None,
     )
     parser.add_argument("-ep", "--epoch", default="")
     parser.add_argument("-r", "--predict", action="store_true", default=False)

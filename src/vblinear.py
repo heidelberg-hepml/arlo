@@ -45,12 +45,12 @@ class VBLinear(nn.Module):
     def KL(self):
         logsig2_w = self.logsig2_w.clamp(-30, 11)
         prior_prec_tensor = torch.tensor(self.prior_prec, device=self.mu_w.device, dtype=self.mu_w.dtype)
-        kl = 0.5 * (
-            prior_prec_tensor * (self.mu_w.pow(2) + logsig2_w.exp())
-            - logsig2_w
-            - 1
-            - torch.log(prior_prec_tensor)
-        ).sum()
+        kl = (
+            0.5
+            * (
+                prior_prec_tensor * (self.mu_w.pow(2) + logsig2_w.exp()) - logsig2_w - 1 - torch.log(prior_prec_tensor)
+            ).sum()
+        )
         return kl
 
     def forward(self, input):

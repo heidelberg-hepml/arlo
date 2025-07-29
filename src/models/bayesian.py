@@ -17,7 +17,9 @@ class Bayesian(BaseRegressor):
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
 
-    def define_model(self,):
+    def define_model(
+        self,
+    ):
         """
         Build the network
         """
@@ -132,7 +134,7 @@ class Bayesian(BaseRegressor):
             layer.disenable_map()
 
     def reset_random(self):
-        """ samples a new random state for the Bayesian layers """
+        """samples a new random state for the Bayesian layers"""
         for layer in self.bayesian_layers:
             layer.reset_random()
 

@@ -6,7 +6,7 @@ import json
 
 def _get_xps(z, len_numerator, len_denominator):
     """
-    Generates a tensor of powers of the input tensor `z` up to the maximum order 
+    Generates a tensor of powers of the input tensor `z` up to the maximum order
     needed for the numerator or denominator, whichever is higher.
 
     Args:
@@ -26,7 +26,7 @@ def _get_xps(z, len_numerator, len_denominator):
 
 def _get_xps(z, len_numerator, len_denominator):
     """
-    Generates a tensor of powers of the input tensor `z` up to the maximum order 
+    Generates a tensor of powers of the input tensor `z` up to the maximum order
     needed for the numerator or denominator, whichever is higher.
 
     Args:

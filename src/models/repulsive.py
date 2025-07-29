@@ -15,7 +15,9 @@ class RepulsiveEnsemble(BaseRegressor):
     def __init__(self, params, device, doc):
         super().__init__(params, device, doc)
 
-    def define_model(self,):
+    def define_model(
+        self,
+    ):
         """
         Build the network
         """
@@ -164,5 +166,5 @@ class RepulsiveEnsemble(BaseRegressor):
     def weight_norm(self, net):
         norm = 0
         for param in net.parameters():
-            norm += (param ** 2).sum()
+            norm += (param**2).sum()
         return norm

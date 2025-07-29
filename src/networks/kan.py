@@ -8,8 +8,7 @@ from .KAN_repos.efficient_kan import KAN
 
 
 class SimpleKAN(nn.Module):
-    """Efficient KAN.
-    """
+    """Efficient KAN."""
 
     def __init__(self, params):
         super().__init__()

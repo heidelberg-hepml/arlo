@@ -56,7 +56,10 @@ class KANLinear(torch.nn.Module):
             )
             self.spline_weight.data.copy_(
                 (self.scale_spline if not self.enable_standalone_scale_spline else 1.0)
-                * self.curve2coeff(self.grid.T[self.spline_order : -self.spline_order], noise,)
+                * self.curve2coeff(
+                    self.grid.T[self.spline_order : -self.spline_order],
+                    noise,
+                )
             )
             if self.enable_standalone_scale_spline:
                 # torch.nn.init.constant_(self.spline_scaler, self.scale_spline)
@@ -74,7 +77,7 @@ class KANLinear(torch.nn.Module):
         """
         assert x.dim() == 2 and x.size(1) == self.in_features
 
-        grid: torch.Tensor = (self.grid)  # (in_features, grid_size + 2 * spline_order + 1)
+        grid: torch.Tensor = self.grid  # (in_features, grid_size + 2 * spline_order + 1)
         x = x.unsqueeze(-1)
         bases = ((x >= grid[:, :-1]) & (x < grid[:, 1:])).to(x.dtype)
         for k in range(1, self.spline_order + 1):
@@ -82,7 +85,11 @@ class KANLinear(torch.nn.Module):
                 (grid[:, k + 1 :] - x) / (grid[:, k + 1 :] - grid[:, 1:(-k)]) * bases[:, :, 1:]
             )
 
-        assert bases.size() == (x.size(0), self.in_features, self.grid_size + self.spline_order,)
+        assert bases.size() == (
+            x.size(0),
+            self.in_features,
+            self.grid_size + self.spline_order,
+        )
         return bases.contiguous()
 
     def curve2coeff(self, x: torch.Tensor, y: torch.Tensor):
@@ -104,7 +111,11 @@ class KANLinear(torch.nn.Module):
         solution = torch.linalg.lstsq(A, B).solution  # (in_features, grid_size + spline_order, out_features)
         result = solution.permute(2, 0, 1)  # (out_features, in_features, grid_size + spline_order)
 
-        assert result.size() == (self.out_features, self.in_features, self.grid_size + self.spline_order,)
+        assert result.size() == (
+            self.out_features,
+            self.in_features,
+            self.grid_size + self.spline_order,
+        )
         return result.contiguous()
 
     @property
@@ -118,7 +129,8 @@ class KANLinear(torch.nn.Module):
 
         base_output = F.linear(self.base_activation(x), self.base_weight)
         spline_output = F.linear(
-            self.b_splines(x).view(x.size(0), -1), self.scaled_spline_weight.view(self.out_features, -1),
+            self.b_splines(x).view(x.size(0), -1),
+            self.scaled_spline_weight.view(self.out_features, -1),
         )
         output = base_output + spline_output
 

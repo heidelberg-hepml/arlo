@@ -23,7 +23,9 @@ class Plots:
         self.sigmas_tot = np.sqrt(sigma2s_tot)
         self.n_rep = self.params.get("plot_n_reps", 50)
 
-    def plot_amplitudes(self,):
+    def plot_amplitudes(
+        self,
+    ):
         bins = np.logspace(-9, -3, 21)
         values, true_test_bin = [], []
         pred_reps = []
@@ -102,7 +104,27 @@ class Plots:
             ax[2].set_yticks([0.1, 1.0, 10.0])
             ax[2].set_yticklabels([r"$0.1$", r"$1.0$", "$10.0$"])
             ax[2].set_yticks(
-                [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 20.0, 30.0, 40.0,],
+                [
+                    0.2,
+                    0.3,
+                    0.4,
+                    0.5,
+                    0.6,
+                    0.7,
+                    0.8,
+                    0.9,
+                    2.0,
+                    3.0,
+                    4.0,
+                    5.0,
+                    6.0,
+                    7.0,
+                    8.0,
+                    9.0,
+                    20.0,
+                    30.0,
+                    40.0,
+                ],
                 minor=True,
             )
 

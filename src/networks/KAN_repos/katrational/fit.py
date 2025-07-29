@@ -3,10 +3,11 @@ import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
 from scipy.special import erf
 
+
 # Define the complex function model
 def complex_function(x, a0, a1, a2, a3, a4, a5, b1, b2, b3, b4):
-    numerator = a0 + a1 * x + a2 * (x ** 2) + a3 * (x ** 3) + a4 * (x ** 4) + a5 * (x ** 5)
-    denominator = 1 + np.abs(b1 * x + b2 * (x ** 2) + b3 * (x ** 3) + b4 * (x ** 4))
+    numerator = a0 + a1 * x + a2 * (x**2) + a3 * (x**3) + a4 * (x**4) + a5 * (x**5)
+    denominator = 1 + np.abs(b1 * x + b2 * (x**2) + b3 * (x**3) + b4 * (x**4))
     return numerator / denominator
 
 
